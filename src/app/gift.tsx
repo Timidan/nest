@@ -12,10 +12,11 @@ export type GiftStatus = { open: boolean; left: number; claimed: boolean };
 export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const OPENED = "nest.gift-opened"; // one gift per browser too
-// After opening a box: a reply to the announcement on X, and the poster (/api/poster) to attach or pass on.
+// After opening a box: a quote of the announcement on X, and the poster (/api/poster) to attach or pass on.
 const ANNOUNCEMENT = "2130664119514603706";
 const SHARE_TEXT = "just claimed usdc from a nest gift box on base mainnet, and my rule turned it into stock tokens straight away.\n\nthere are still boxes left. make a nest wallet, set your rule, open yours: nest.timidan.xyz";
-const shareUrl = `https://x.com/intent/post?in_reply_to=${ANNOUNCEMENT}&text=${encodeURIComponent(SHARE_TEXT)}`;
+// A quote of the announcement: X shows a post's link at the end of the text as the quoted post.
+const shareUrl = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(`https://x.com/Timidan_x/status/${ANNOUNCEMENT}`)}`;
 
 /** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
 export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
