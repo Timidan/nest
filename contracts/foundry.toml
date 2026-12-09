@@ -1,0 +1,12 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+# Pinned to the compiler, EVM version and optimizer setting the router was simulated with on Base. Changing any of
+# them changes the bytecode: rerun artifact.mjs, simulate.mjs and the tests before deploying.
+solc_version = "0.8.37"
+evm_version = "osaka"
+optimizer = false
+fs_permissions = [{ access = "read", path = "./script/pools.json" }, { access = "read", path = "./test/fixtures" }] # the deploy script reads the pool list; tests read their fixtures
+
+# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options

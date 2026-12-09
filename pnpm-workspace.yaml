@@ -1,0 +1,4 @@
+allowBuilds:
+  blake-hash: false # from circomlibjs; its native addon is optional, the pure JS fallback is used
+  sharp: false
+  unrs-resolver: false

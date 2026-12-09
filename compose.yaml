@@ -1,0 +1,75 @@
+# Nest on one host: the site, the operator loop that invests each payment, the private payout worker and the Telegram
+# bot. All share one SQLite file in ./data.
+# .env holds the public settings (see .env.example). operator.env holds OPERATOR_KEY and is read by the operator only;
+# the owner writes it on the server with `read -rs`, never in an editor or in chat.
+services:
+  web:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_ROUTER: ${NEXT_PUBLIC_ROUTER:-}
+        NEXT_PUBLIC_BUILDER_CODE: ${NEXT_PUBLIC_BUILDER_CODE:-}
+        NEXT_PUBLIC_SAMPLE_ACCOUNT: ${NEXT_PUBLIC_SAMPLE_ACCOUNT:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://nest.timidan.xyz}
+        NEXT_PUBLIC_PRIVATE_POOL: ${NEXT_PUBLIC_PRIVATE_POOL:-}
+        NEXT_PUBLIC_BOX_CODE_HASH: ${NEXT_PUBLIC_BOX_CODE_HASH:-}
+        NEXT_PUBLIC_BOX_KEY: ${NEXT_PUBLIC_BOX_KEY:-}
+        NEXT_PUBLIC_REBALANCER: ${NEXT_PUBLIC_REBALANCER:-}
+        NEXT_PUBLIC_BANKR_SKILL_URL: ${NEXT_PUBLIC_BANKR_SKILL_URL:-}
+    image: nest-web
+    container_name: nest-web
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    networks: [public_proxy]
+    cpus: 1
+    mem_limit: 768m
+  # Watches for USDC landing in Nest accounts and buys each account's invest share through the router.
+  # Without operator.env it runs as a dry run: it records and plans, and sends nothing.
+  operator:
+    image: nest-web
+    container_name: nest-operator
+    restart: unless-stopped
+    env_file:
+      - .env
+      - path: operator.env
+        required: false
+    depends_on: [web]
+    volumes:
+      - ./data:/app/data
+    networks: [public_proxy]
+    mem_limit: 256m
+    command: ["node", "src/lib/operator.ts"]
+  # Moves private pay links' money through the pool to each wallet. Its own gas key and the box key live in payout.env,
+  # read by this service only. Without payout.env it is a dry run.
+  payout:
+    image: nest-web
+    container_name: nest-payout
+    restart: unless-stopped
+    env_file:
+      - .env
+      - path: payout.env
+        required: false
+    depends_on: [web]
+    volumes:
+      - ./data:/app/data
+    networks: [public_proxy]
+    mem_limit: 1536m # one PLONK proof peaks near 1.1 GB (measured 8 Dec)
+    command: ["node", "src/lib/payout.ts"]
+  # The Telegram bot: links chats to Nest accounts and sends what happens to them. It holds no wallet key, only the bot
+  # token in telegram.env (required). Only one copy may poll the bot, so stop any other before this one starts.
+  telegram:
+    image: nest-web
+    container_name: nest-telegram
+    restart: unless-stopped
+    env_file: [.env, telegram.env]
+    depends_on: [web]
+    volumes:
+      - ./data:/app/data
+    networks: [public_proxy]
+    mem_limit: 256m
+    command: ["node", "src/lib/telegram.ts"]
+networks:
+  public_proxy:
+    external: true

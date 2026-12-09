@@ -1,0 +1,32 @@
+research/
+.env*
+!.env.example
+node_modules/
+data/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.agy-staff/
+contracts/out/
+contracts/cache/
+
+# Internal planning and research: never in a public repo (idea history, kill tests, sponsor notes, schedules)
+HACKATHON.md
+docs/goals/
+design/logo/*.log
+design/logo/BRIEF*.md
+design/logo/*report*.md
+design/logo/nest-motion-report.md
+.claude/
+contracts/broadcast/
+
+operator.env
+.next-build/
+
+# ZK toolchain and large setup files (re-downloadable, see docs)
+.tools/
+*.ptau
+contracts/zk/build/
+payout.env
+telegram.env
+contracts/verify-input/
