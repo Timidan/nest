@@ -501,6 +501,11 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .flow-row { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .flow-row .t-meta { font-size: 13px; }
 .rule-panel { gap: 18px; }
+/* Follow filled the rule: the card's edge and the new picks say so once (two names so each tap replays it). */
+.hero-card:has(.rule-panel[data-flash="1"]) { animation: took-a 1400ms var(--ease-out); }
+.hero-card:has(.rule-panel[data-flash="0"]) { animation: took-b 1400ms var(--ease-out); }
+@keyframes took-a { from, 30% { border-color: var(--base-ink); box-shadow: inset 0 0 0 1px var(--base-ink); } }
+@keyframes took-b { from, 30% { border-color: var(--base-ink); box-shadow: inset 0 0 0 1px var(--base-ink); } }
 
 
 /* ---- small parts: tooltip, notice, meter, skeleton, steps ---- */

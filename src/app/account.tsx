@@ -298,6 +298,8 @@ export function RulePanel(props: {
   const [settled, setSettled] = useState(carried?.settled ?? saved?.settled ?? false);
   useEffect(() => { carried = { keep, picked, weights, limit, other, settled }; }, [keep, picked, weights, limit, other, settled]);
   const [fromLink, setFromLink] = useState(false); // a shared basket fills the rule until it is signed
+  const [followed, setFollowed] = useState(""); // the index a Follow tap filled it with
+  const [flash, setFlash] = useState(0); // the card shows it took the index
   const [notUs, setNotUs] = useState(false);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -312,9 +314,22 @@ export function RulePanel(props: {
     setSettled(!!saved.settled);
     if (!fromLink) { setPicked(saved.picked); setWeights(saved.weights ?? {}); } // a shared basket replaces only the stocks
   }, [savedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const signedInNow = useRef(signedIn);
+  signedInNow.current = signedIn;
   useEffect(() => {
-    const b = basketFrom(location.search);
-    if (b) { setPicked(b.picked); setWeights(b.weights); setFromLink(true); }
+    const take = (e?: Event) => {
+      const b = basketFrom(location.search);
+      if (!b) return;
+      setPicked(b.picked); setWeights(b.weights); setFromLink(true);
+      const name = (e as CustomEvent<string> | undefined)?.detail;
+      if (!name) return;
+      setFollowed(name);
+      setSaid(`${name} index: ${b.picked.map(shortName).join(", ")}.${signedInNow.current ? "" : " Sign in below to turn it on."}`);
+      setFlash((n) => n + 1);
+    };
+    take();
+    addEventListener("nest:basket", take);
+    return () => removeEventListener("nest:basket", take);
   }, []);
   const invest = 100 - keep;
   const cap = `$${limit.toLocaleString("en-US")}`;
@@ -324,7 +339,7 @@ export function RulePanel(props: {
   const unchanged = !!saved && saved.keep === keep && saved.limit === limit && saved.picked.join() === picked.join()
     && mix(picked) === saved.picked.map((t) => `${t}:${saved.weights?.[t] ?? WEIGHT_DEFAULT}`).join() && !!saved.settled === settled;
   const wait = settleWait(props.settleSeconds);
-  const state = !saved ? (fromLink ? "Shared basket" : "Off") : unchanged ? "On" : "Edited, not saved";
+  const state = !saved ? (fromLink ? (followed ? `${followed} index` : "Shared basket") : "Off") : unchanged ? "On" : "Edited, not saved";
   const pickBasket = (name: string, list: readonly string[]) => { setPicked([...list]); setWeights({}); setSaid(`${name} basket: ${list.map(nameOf).join(", ")}`); };
 
   const run = async (fn: () => Promise<void>) => {
@@ -340,7 +355,7 @@ export function RulePanel(props: {
   });
 
   return (
-    <section className="panel rule-panel" id="rule" aria-labelledby={props.bare ? undefined : "rule-title"} aria-label={props.bare ? "Your rule" : undefined}>
+    <section className="panel rule-panel" id="rule" aria-labelledby={props.bare ? undefined : "rule-title"} aria-label={props.bare ? "Your rule" : undefined} data-flash={flash ? flash % 2 : undefined}>
       {!props.bare && (
         <div className="panel-head">
           <h2 className="t-title" id="rule-title">Your rule</h2>

@@ -165,6 +165,17 @@ export function Indexes() {
     return () => { live = false; };
   }, []);
   const bankr = process.env.NEXT_PUBLIC_BANKR_SKILL_URL; // shown once the skill is published
+  // Follow: with a wallet this browser knows, the app opens its rule sheet filled with the index. Without one, the rule
+  // card on this page takes the index in place (no reload), comes into view and says what to do next. The link itself
+  // stays for opening in a new tab.
+  const follow = (e: React.MouseEvent, name: string, query: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    if (localStorage.getItem("nest.account")) return location.assign(`/app${query}`);
+    history.replaceState(null, "", `/${query}#rule`);
+    dispatchEvent(new CustomEvent("nest:basket", { detail: name }));
+    document.getElementById("rule")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  };
   return (
     <section className="section" id="indexes" aria-labelledby="indexes-title">
       <h2 className="t-section" id="indexes-title">Indexes</h2>
@@ -189,7 +200,8 @@ export function Indexes() {
               <span className="t-data" style={{ color: r === null ? undefined : r >= 0 ? "var(--success)" : "var(--error)" }}>
                 {r === null ? " " : <>{`${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(1)}%`}<span className="t-meta"> {days} days</span></>}
               </span>
-              <a className="btn btn-secondary btn-s" href={`/?basket=${i.members.map((m) => `${m}:5`).join(",")}#rule`}>Follow</a>
+              <a className="btn btn-secondary btn-s" href={`/?basket=${i.members.map((m) => `${m}:5`).join(",")}#rule`}
+                onClick={(e) => follow(e, i.name, `?basket=${i.members.map((m) => `${m}:5`).join(",")}`)}>Follow</a>
             </li>
           );
         })}
