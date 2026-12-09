@@ -9,7 +9,7 @@ import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Puls
 import { stringToHex } from "viem";
 import { Address, copy, Notice, Said, Sheet, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
-import { GiftCard, GiftModal, giftStatus, type GiftStatus } from "./gift";
+import { GiftCard, GiftEvent, GiftModal, giftStatus, type GiftStatus } from "./gift";
 import { SendSheet } from "./send";
 import { BASESCAN, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
 import { WEIGHT_DEFAULT } from "@/lib/rules";
@@ -269,6 +269,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
 
       {area === "landing" ? (
         <main className="landing" id="content" tabIndex={-1} data-ready={ready || undefined}>
+          <div className="ge-wrap"><GiftEvent /></div>
           <section className="hero">
             <div className="hero-copy">
               <AnimatedLockup size={52} />

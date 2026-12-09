@@ -52,10 +52,15 @@ const fingerprint = (rows: { n: number; amount: number }[], salt: string) => cre
 const IP_PER_DAY = 2;
 const left = () => (getDb().prepare("SELECT COUNT(*) AS n FROM gift_boxes WHERE status = 'sealed'").get() as { n: number }).n;
 
-/** Whether gifts are open, how many boxes are left, and whether this wallet has opened one. Never an amount. */
+/** Whether gifts are open, how many boxes are left of how many, whether this wallet has opened one, and the latest
+ * openings (a private gift is shown without its address). */
 export function giftState(account?: string) {
-  const claimed = account ? !!getDb().prepare("SELECT 1 FROM gift_accounts WHERE account = ?").get(account.toLowerCase()) : false;
-  return { open: !!GIFT_ADDRESS && left() > 0, left: left(), claimed };
+  const db = getDb();
+  const claimed = account ? !!db.prepare("SELECT 1 FROM gift_accounts WHERE account = ?").get(account.toLowerCase()) : false;
+  const total = (db.prepare("SELECT COUNT(*) AS n FROM gift_boxes").get() as { n: number }).n;
+  const recent = (db.prepare("SELECT n, amount, to_address, private, claimed_at FROM gift_boxes WHERE status != 'sealed' ORDER BY claimed_at DESC LIMIT 6").all() as { n: number; amount: number; to_address: string; private: number; claimed_at: number }[])
+    .map((r) => ({ n: r.n, amount: r.amount / 1e6, who: r.private ? null : `${r.to_address.slice(0, 6)}…${r.to_address.slice(-4)}`, at: r.claimed_at }));
+  return { open: !!GIFT_ADDRESS && left() > 0, left: left(), total, claimed, recent };
 }
 
 /** One opened box's delivery, by its number (the claimer gets it back from the claim). */

@@ -881,6 +881,40 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 @media (max-width: 900px) { .pnl { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .pnl { border-radius: var(--r-card); padding: 16px; } .pnl-head { justify-items: center; text-align: center; } }
 
+/* ---- the gift event on the landing page ---- */
+.landing > .ge-wrap { width: 100%; max-width: 1200px; margin: 0 auto calc(-1 * clamp(40px, 7vw, 88px)); padding: 24px 20px 0; }
+.gift-event { display: grid; gap: 18px; padding: 22px 24px; border: 2px solid var(--ink); background: var(--bg); box-shadow: 6px 6px 0 var(--accent); }
+.ge-main { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 28px; }
+.ge-title { margin: 0; font: 800 clamp(26px, 3.4vw, 40px)/1.08 var(--f-sans-stack); letter-spacing: -0.02em; text-wrap: balance; }
+.ge-base { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ge-copy { display: grid; gap: 10px; justify-items: start; }
+.ge-count { display: grid; justify-items: end; }
+.ge-left { font: var(--fig-weight) clamp(64px, 8vw, 104px)/0.95 var(--f-fig-stack); letter-spacing: var(--fig-track); font-variant-numeric: tabular-nums; }
+.ge-boxes { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; }
+.ge-boxes span { aspect-ratio: 1; background: var(--accent); border: 2px solid var(--ink); transition: background 400ms var(--ease-out), border-color 400ms var(--ease-out); }
+.ge-boxes span[data-open] { background: transparent; border-color: var(--border-vis); }
+.ge-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
+.ge-feed li { display: grid; grid-template-columns: 16px auto auto 1fr auto; align-items: center; gap: 10px; font: 400 14px/1.3 var(--f-mono-stack); white-space: nowrap; }
+.ge-feed li:first-child { animation: ge-in 520ms var(--ease-land) both; }
+.ge-feed .icon { color: var(--accent-ink); }
+.ge-who { font-weight: 700; }
+.ge-amt { display: inline-flex; align-items: center; gap: 6px; justify-self: end; color: var(--accent-ink); font-weight: 700; }
+@keyframes ge-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (max-width: 760px) {
+  .landing > .ge-wrap { padding: 16px 16px 0; margin-bottom: -24px; }
+  .gift-event { padding: 18px 16px; box-shadow: 4px 4px 0 var(--accent); border-radius: var(--r-card, 2px); }
+  .ge-main { grid-template-columns: auto minmax(0, 1fr); }
+  .ge-main .gift-box { width: 64px; height: 64px; }
+  .ge-copy { grid-column: 1 / -1; justify-items: stretch; text-align: center; }
+  .ge-copy .btn { width: 100%; }
+  .ge-main { grid-template-areas: "box count" "copy copy"; }
+  .ge-main > .gift-box { grid-area: box; } .ge-count { grid-area: count; } .ge-copy { grid-area: copy; }
+  .ge-boxes { grid-template-columns: repeat(15, minmax(0, 1fr)); }
+  .ge-feed li { grid-template-columns: 16px minmax(0, 1fr) auto auto; }
+  .ge-feed li > span:nth-child(3) { display: none; }
+  .ge-who { overflow: hidden; text-overflow: ellipsis; }
+}
+
 /* ---- gift boxes ---- */
 .gift-box rect, .gift-box path { fill: var(--bg); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
 .gift-box .gift-ribbon, .gift-box .gift-bow { fill: var(--accent); stroke: var(--ink); }

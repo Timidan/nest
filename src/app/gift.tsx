@@ -8,7 +8,7 @@ import { ArrowSquareOut, Check, DownloadSimple, Gift, ShieldCheck, XLogo } from 
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 
-export type GiftStatus = { open: boolean; left: number; claimed: boolean };
+export type GiftStatus = { open: boolean; left: number; total: number; claimed: boolean; recent: { n: number; amount: number; who: string | null; at: number }[] };
 export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const OPENED = "nest.gift-opened"; // one gift per browser too
@@ -36,6 +36,56 @@ export function GiftBox({ open = false, locked = false, size = 120 }: { open?: b
       <rect x="22" y="58" width="76" height="48" rx="2" />
       <rect className="gift-ribbon" x="55" y="58" width="10" height="48" />
     </svg>
+  );
+}
+
+const ago = (at: number) => { const s = Math.max(1, Math.round((Date.now() - at) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`; };
+
+/**
+ * The landing page's gift event, while it runs: every box drawn (opened ones faded), how many are left, the latest
+ * openings as they happen, and the way in. Polls every ten seconds; a new opening slides in at the top.
+ */
+export function GiftEvent() {
+  const [s, setS] = useState<GiftStatus | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    let live = true;
+    const pull = () => giftStatus().then((x) => live && setS(x)).catch(() => {});
+    pull();
+    const t = setInterval(pull, 10_000), c = setInterval(() => tick((n) => n + 1), 5_000);
+    return () => { live = false; clearInterval(t); clearInterval(c); };
+  }, []);
+  if (!s || !s.total) return null;
+  const opened = s.total - s.left;
+  return (
+    <section className="gift-event" aria-label="Gift boxes">
+      <div className="ge-main">
+        <GiftBox open={opened > 0} size={104} />
+        <div className="ge-copy">
+          <h2 className="ge-title">{s.left ? <>{s.total} USDC gift boxes on <span className="ge-base"><TokenIcon ticker="BASE" size={22} />Base mainnet</span></> : "Every gift box has been opened"}</h2>
+          <p className="t-body-sm">{s.left ? "Make a Nest wallet, set your rule, open a box. Your rule turns it into stock tokens." : "Thanks to everyone who stress-tested Nest."}</p>
+          {s.left > 0 && <a className="btn btn-primary" href="/app"><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift box</a>}
+        </div>
+        <div className="ge-count" aria-live="polite">
+          <span className="ge-left">{s.left}</span>
+          <span className="t-meta">of {s.total} left</span>
+        </div>
+      </div>
+      <div className="ge-boxes" aria-hidden>{Array.from({ length: s.total }, (_, i) => <span key={i} data-open={i < opened || undefined} />)}</div>
+      {s.recent.length > 0 && (
+        <ol className="ge-feed" aria-label="Latest openings">
+          {s.recent.map((r) => (
+            <li key={r.n}>
+              <Gift className="icon" size={16} weight="fill" aria-hidden />
+              <span className="ge-who">{r.who ?? "A private link"}</span>
+              <span>opened a box</span>
+              <span className="ge-amt"><TokenIcon ticker="USDC" size={16} />{r.amount.toFixed(2)}</span>
+              <time className="t-meta">{ago(r.at)}</time>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }
 
