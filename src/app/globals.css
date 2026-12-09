@@ -711,6 +711,7 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
   .topbar .btn-primary { transition: opacity 160ms var(--ease-out), visibility 0s; }
   html[data-past-hero] .topbar .btn-primary { opacity: 0; visibility: hidden; transition: opacity 160ms var(--ease-out), visibility 0s 160ms; }
   .site-foot-in { justify-content: center; text-align: center; }
+  .site-foot-links { justify-content: center; }
 
   /* controls fill the width; corners round, as phone apps' are */
   .btn { min-height: 48px; padding: 0 14px; border-radius: var(--r-ctl); letter-spacing: 0.01em; }
