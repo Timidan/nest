@@ -189,6 +189,7 @@ input {
 .site-foot { border-top: 1px solid var(--border); }
 .site-foot-in { max-width: 1200px; margin: 0 auto; padding: 20px 20px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; font-size: 13px; line-height: 1.5; color: var(--muted); }
 .site-foot-in p { margin: 0; max-width: 72ch; }
+.site-foot-links { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 
 /* ---- the signed-in app: framed panels on a 2-column grid; on phones one section at a time behind the tab bar ---- */
 .app .panel, .hero-card { background: var(--bg); border: 1px solid var(--border); padding: 20px; }

@@ -16,11 +16,12 @@ const OPENED = "nest.gift-opened"; // one gift per browser too
 const ANNOUNCEMENT = "2130664119514603706";
 // A quote of the announcement: X shows a post's link at the end of the text as the quoted post.
 const QUOTED = `https://x.com/Timidan_x/status/${ANNOUNCEMENT}`;
-const NAMES: Record<string, string> = { NVDA: "nvidia", ANT: "anthropic", MSFT: "microsoft", GOOGL: "alphabet", AAPL: "apple", AMZN: "amazon", META: "meta", TSLA: "tesla", SPCX: "spacex", SNDK: "sandisk", MSTR: "strategy" };
 /** The post: what this person claimed and how much of it their rule put into which stocks. */
 function shareText(amount: number, invest: number, picks: string[]) {
-  const names = picks.map((t) => NAMES[t] ?? t.toLowerCase()), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
-  return `just claimed ${amount.toFixed(2)} usdc from a nest gift box on base mainnet, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\nthere are still boxes left. make a nest wallet, set your rule, open yours: nest.timidan.xyz`;
+  // Tickers, at most three named, so the post stays well under 280 characters with the quoted link.
+  const shown = picks.slice(0, 3), more = picks.length - shown.length;
+  const list = more > 0 ? `${shown.join(", ")} and ${more} more` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : shown[0];
+  return `just claimed ${amount.toFixed(2)} usdc from a nest gift box on base mainnet, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\nboxes still left. make a nest wallet, set a rule, open yours: nest.timidan.xyz\n\n@buildonbase`;
 }
 const intent = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(QUOTED)}`;
 

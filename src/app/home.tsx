@@ -45,7 +45,11 @@ const FOOTER = (
   <footer className="site-foot">
     <div className="site-foot-in">
       <p>Not available to US persons. Stock tokens are issued by Coinbase and are not the shares themselves: no shareholder rights, such as voting. Unaudited software. Not investment advice.</p>
-      <a className="link" href="/terms">Terms and privacy</a>
+      <nav className="site-foot-links" aria-label="About Nest">
+        <a className="link" href="https://github.com/Timidan/nest" target="_blank" rel="noopener noreferrer">Source code</a>
+        <a className="link" href="https://x.com/Timidan_x" target="_blank" rel="noopener noreferrer">Updates on X</a>
+        <a className="link" href="/terms">Terms and privacy</a>
+      </nav>
     </div>
   </footer>
 );

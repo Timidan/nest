@@ -13,7 +13,7 @@ export default function Terms() {
       <main className="page terms" id="content" tabIndex={-1}>
         <section className="page-head">
           <h1 className="t-display">Terms and privacy</h1>
-          <p className="t-body-sm">Last changed 7 December 2026.</p>
+          <p className="t-body-sm">Last changed 9 December 2026.</p>
         </section>
 
         <section className="panel" aria-labelledby="t-what">
@@ -39,7 +39,7 @@ export default function Terms() {
           <h2 className="t-title" id="t-risk">Risks</h2>
           <p>Nest is new software and has not been audited. Start with a small weekly limit.</p>
           <p>Stock token prices move, and you can lose money. Each buy is checked against a Chainlink price and refused if the pool&apos;s price is too far from it, but a buy is never guaranteed to happen or to get a particular price. When markets are closed, the check uses the last closing price with a wider allowance.</p>
-          <p>Nest buys and does not sell. To sell a stock token you use your own wallet or an exchange that lists it.</p>
+          <p>Nest sells only if you allow it. If you sign sell limits, Nest&apos;s rebalancer may sell a stock token, within those limits, to bring your mix back to the weights you set, and the USDC goes back into your other picks. Without sell limits Nest only buys. To sell yourself, use your own wallet or an exchange that lists the token.</p>
           <p>Nothing here is investment advice. You choose the stocks and the split.</p>
         </section>
 
@@ -51,7 +51,7 @@ export default function Terms() {
         <section className="panel" aria-labelledby="t-privacy">
           <h2 className="t-title" id="t-privacy">What Nest stores</h2>
           <p>Nest does not ask for your name, email or phone number, and it sets no tracking cookies and runs no analytics.</p>
-          <p>For each account Nest keeps: your wallet address, the country your connection came from when you turned your rule on (used only to refuse US visitors), the time of your not-a-US-person statement, your rule, the permission you signed, the USDC payments that landed in your wallet with the address that sent them, and the buys and rebalances made for you. If you allow selling: the sell limits you signed. If you connect Telegram: the id of that chat, and which messages it was sent; disconnecting, or /stop in the chat, removes the chat id.</p>
+          <p>For each account Nest keeps: your wallet address, the country your connection came from when you turned your rule on (used only to refuse US visitors), the time of your not-a-US-person statement, your rule, the permission you signed, the USDC payments that landed in your wallet with the address that sent them, and the buys and rebalances made for you. If you allow selling: the sell limits you signed. If you connect Telegram: the id of that chat, and which messages it was sent; disconnecting, or /stop in the chat, removes the chat id. For a private pay link: its payment address and a sealed copy of your wallet address and the link&apos;s secret, which only Nest&apos;s payout worker can open. For a gift box: which box went to which wallet or private link, the Telegram chat that claimed it, and a salted one-way hash of the connection it came from, kept to allow at most two gifts a day per connection.</p>
           <p>Your browser remembers which wallet you signed in with, so you stay signed in on that device. Signing out clears it.</p>
           <p>Payments and buys are public on Base, as every transaction there is. The <a className="link" href="/#usage">home page</a> lists recent buys with a shortened wallet address and a link to the transaction.</p>
           <p>Your passkey is handled by your device and by Base Account. Nest never sees it.</p>
