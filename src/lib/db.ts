@@ -155,6 +155,12 @@ CREATE TABLE gift_boxes (n INTEGER PRIMARY KEY, amount INTEGER NOT NULL, status 
 CREATE TABLE gift_codes (code TEXT PRIMARY KEY, created_at INTEGER NOT NULL, used_at INTEGER);
 CREATE TABLE gift_accounts (account TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);
 `,
+  `
+-- Gifts without codes: one per Telegram chat (a phone number stands behind each), and a few a day per connection,
+-- kept as a salted hash of the address, never the address itself.
+CREATE TABLE gift_chats (chat_id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);
+CREATE TABLE gift_ips (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day));
+`,
 ];
 
 let db: DatabaseSync | undefined;

@@ -6,15 +6,15 @@
 // secret salt) is printed first; `reveal` prints the list and the salt afterwards, so anyone can check nothing was
 // changed. The site never shows an amount except to the person opening that box.
 //
-// Who can claim: one person per one-time code (the team hands the codes out), one gift per account, only with a rule
-// on (which carries the signed not-a-US-person statement), never from the US. A code is the real gate: a passkey
-// wallet costs nothing to make, so anything open to everyone would be claimed by one person many times.
+// Who can claim: any Nest wallet with its rule on (the rule carries the signed not-a-US-person statement) and Telegram
+// connected, never from the US. One gift per wallet, per Telegram account and per browser, and at most two a day per
+// connection. A passkey wallet costs nothing to make; a Telegram account needs a phone number, so that is the real gate.
 //
 // The worker (no arguments) sends each claimed gift from the gift wallet (GIFT_KEY, its own small key) as a plain USDC
 // transfer with Nest's builder code. Each transaction is signed and saved before it is broadcast, so a restart sends
 // the same one again and can never pay a box twice. Without GIFT_KEY it is a dry run.
 //
-//   node src/lib/gift.ts boxes --total 15 --count 30 --min 0.30 --max 1.00   make the boxes and one code per box
+//   node src/lib/gift.ts boxes --total 15 --count 30 --min 0.30 --max 1.00   make the boxes
 //   node src/lib/gift.ts reveal                                              print the list and the salt
 //   node src/lib/gift.ts                                                     run the worker
 import { createHash, randomBytes, randomInt } from "node:crypto";
@@ -47,52 +47,57 @@ export function planBoxes(total: number, count: number, min: number, max: number
   return boxes;
 }
 
-const CODE_LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // no 0/O, 1/I/L
-const newCode = () => Array.from({ length: 8 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join("");
 const fingerprint = (rows: { n: number; amount: number }[], salt: string) => createHash("sha256").update(JSON.stringify(rows.map((r) => [r.n, r.amount])) + salt).digest("hex");
 
-/** What a code's holder sees before claiming: no amounts, only whether it can still be used and how many are left. */
-export function giftState(code: string) {
-  const db = getDb();
-  const c = db.prepare("SELECT used_at FROM gift_codes WHERE code = ?").get(code) as { used_at: number | null } | undefined;
-  const left = (db.prepare("SELECT COUNT(*) AS n FROM gift_boxes WHERE status = 'sealed'").get() as { n: number }).n;
-  if (!c) return { state: "unknown" as const, left };
-  if (c.used_at) {
-    const b = db.prepare("SELECT n, amount, status, tx_hash FROM gift_boxes WHERE code = ?").get(code) as { n: number; amount: number; status: string; tx_hash: string | null } | undefined;
-    return { state: "claimed" as const, left, amount: b ? b.amount / 1e6 : undefined, sent: b?.status === "sent", tx: b?.status === "sent" ? b.tx_hash : null };
-  }
-  return { state: left ? ("open" as const) : ("empty" as const), left, open: !!GIFT_ADDRESS };
+const IP_PER_DAY = 2;
+const left = () => (getDb().prepare("SELECT COUNT(*) AS n FROM gift_boxes WHERE status = 'sealed'").get() as { n: number }).n;
+
+/** Whether gifts are open, how many boxes are left, and whether this wallet has opened one. Never an amount. */
+export function giftState(account?: string) {
+  const claimed = account ? !!getDb().prepare("SELECT 1 FROM gift_accounts WHERE account = ?").get(account.toLowerCase()) : false;
+  return { open: !!GIFT_ADDRESS && left() > 0, left: left(), claimed };
 }
 
-type Claim = { code: string; account: string; to: string; privately: boolean };
+/** One opened box's delivery, by its number (the claimer gets it back from the claim). */
+export function giftBox(n: number) {
+  const b = getDb().prepare("SELECT status, tx_hash FROM gift_boxes WHERE n = ? AND status != 'sealed'").get(n) as { status: string; tx_hash: string | null } | undefined;
+  return { sent: b?.status === "sent", tx: b?.status === "sent" ? b.tx_hash : null };
+}
+
+type Claim = { account: string; to: string; privately: boolean; ip: string };
 /**
- * Claims the next box for a code. Everything is checked and written in one database transaction, so two claims at once
- * can neither use one code twice nor take one box twice. The gift wallet must hold enough for every gift not yet sent.
+ * Opens the next box for a wallet. Everything is checked and written in one database transaction, so two claims at
+ * once can neither pass the same check twice nor take one box twice. The gift wallet must hold enough for every gift
+ * not yet sent.
  */
-export async function claimGift({ code, account, to, privately }: Claim): Promise<{ amount: number } | { error: string; status: number }> {
+export async function claimGift({ account, to, privately, ip }: Claim): Promise<{ amount: number; n: number } | { error: string; status: number }> {
   if (!GIFT_ADDRESS) return { error: "Gifts are not open yet.", status: 503 };
   const db = getDb();
   account = account.toLowerCase(); to = to.toLowerCase();
   if (!db.prepare("SELECT 1 FROM permissions WHERE account = ? AND revoked_at IS NULL").get(account)) return { error: "Set your rule first. The gift is invested by it.", status: 409 };
+  const chat = (db.prepare("SELECT chat_id FROM telegram_chats WHERE account = ?").get(account) as { chat_id: string } | undefined)?.chat_id;
+  if (!chat) return { error: "Connect Telegram first.", status: 409 };
   if (!privately && to !== account) return { error: "A gift goes to your own Nest wallet.", status: 400 };
-  if (privately && !db.prepare("SELECT 1 FROM boxes WHERE box = ? AND bad = 0 AND ok > ?").get(to, Date.now() - 3_600_000)) return { error: "That private link is not ready. Make a link first, or claim to your wallet.", status: 409 };
+  if (privately && !db.prepare("SELECT 1 FROM boxes WHERE box = ? AND bad = 0 AND ok > ?").get(to, Date.now() - 3_600_000)) return { error: "That private link is not ready. Make a link first, or send the gift to your wallet.", status: 409 };
   const balance = Number(await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [GIFT_ADDRESS] }));
+  const day = Math.floor(Date.now() / 86_400_000);
+  const ipKey = createHash("sha256").update(`${ip}|${state("gift_salt") ?? ""}`).digest("hex").slice(0, 32);
   db.exec("BEGIN IMMEDIATE");
   try {
-    const c = db.prepare("SELECT used_at FROM gift_codes WHERE code = ?").get(code) as { used_at: number | null } | undefined;
-    if (!c) throw new Said("That gift code is not one of ours.", 404);
-    if (c.used_at) throw new Said("That gift has already been opened.", 409);
     if (db.prepare("SELECT 1 FROM gift_accounts WHERE account = ?").get(account)) throw new Said("This wallet has already opened a gift.", 409);
+    if (db.prepare("SELECT 1 FROM gift_chats WHERE chat_id = ?").get(chat)) throw new Said("This Telegram account has already opened a gift.", 409);
+    if (((db.prepare("SELECT n FROM gift_ips WHERE ip = ? AND day = ?").get(ipKey, day) as { n: number } | undefined)?.n ?? 0) >= IP_PER_DAY) throw new Said("Gifts from this connection are done for today.", 429);
     const box = db.prepare("SELECT n, amount FROM gift_boxes WHERE status = 'sealed' ORDER BY n LIMIT 1").get() as { n: number; amount: number } | undefined;
     if (!box) throw new Said("Every gift has been opened.", 410);
     const owed = (db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM gift_boxes WHERE status IN ('claimed', 'sending')").get() as { n: number }).n;
     if (owed + box.amount > balance) throw new Said("Gifts are paused for a moment while the gift wallet is topped up. Try again soon.", 503);
     const now = Date.now();
-    db.prepare("UPDATE gift_codes SET used_at = ? WHERE code = ?").run(now, code);
     db.prepare("INSERT INTO gift_accounts (account, claimed_at) VALUES (?, ?)").run(account, now);
-    db.prepare("UPDATE gift_boxes SET status = 'claimed', to_address = ?, private = ?, code = ?, claimed_at = ?, updated_at = ? WHERE n = ?").run(to, privately ? 1 : 0, code, now, now, box.n);
+    db.prepare("INSERT INTO gift_chats (chat_id, claimed_at) VALUES (?, ?)").run(chat, now);
+    db.prepare("INSERT INTO gift_ips (ip, day, n) VALUES (?, ?, 1) ON CONFLICT (ip, day) DO UPDATE SET n = n + 1").run(ipKey, day);
+    db.prepare("UPDATE gift_boxes SET status = 'claimed', to_address = ?, private = ?, claimed_at = ?, updated_at = ? WHERE n = ?").run(to, privately ? 1 : 0, now, now, box.n);
     db.exec("COMMIT");
-    return { amount: box.amount / 1e6 };
+    return { amount: box.amount / 1e6, n: box.n };
   } catch (e) {
     db.exec("ROLLBACK");
     if (e instanceof Said) return { error: e.message, status: e.status };
@@ -134,17 +139,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if ((db.prepare("SELECT COUNT(*) AS n FROM gift_boxes").get() as { n: number }).n) { console.error("The boxes are already made. They are fixed once made."); process.exit(1); }
     const cents = (x: number) => Math.round(x * 100);
     const amounts = planBoxes(cents(arg("total", 15)), arg("count", 30), cents(arg("min", 0.3)), cents(arg("max", 1)));
-    const salt = randomBytes(16).toString("hex"), now = Date.now();
+    const salt = randomBytes(16).toString("hex");
     const rows = amounts.map((a, i) => ({ n: i + 1, amount: a * 10_000 })); // cents to USDC units
     db.exec("BEGIN");
     for (const r of rows) db.prepare("INSERT INTO gift_boxes (n, amount) VALUES (?, ?)").run(r.n, r.amount);
-    const codes = rows.map(() => newCode());
-    for (const c of codes) db.prepare("INSERT INTO gift_codes (code, created_at) VALUES (?, ?)").run(c, now);
     db.exec("COMMIT");
     setState("gift_salt", salt); setState("gift_fingerprint", fingerprint(rows, salt));
     console.log(`${rows.length} boxes, $${(rows.reduce((s, r) => s + r.amount, 0) / 1e6).toFixed(2)} in all. Fingerprint (publish it before the first claim): ${state("gift_fingerprint")}`);
-    console.log("Claim links, one per person:");
-    for (const c of codes) console.log(`${SITE}/gift/${c}`);
+    console.log(`Claimed in the app at ${SITE}/app: make a wallet, set a rule, connect Telegram, open the box.`);
   } else if (cmd === "reveal") {
     const rows = db.prepare("SELECT n, amount FROM gift_boxes ORDER BY n").all() as { n: number; amount: number }[];
     console.log(JSON.stringify(rows.map((r) => [r.n, r.amount])), `salt ${state("gift_salt")}`, `fingerprint ${fingerprint(rows, state("gift_salt") ?? "")}`);

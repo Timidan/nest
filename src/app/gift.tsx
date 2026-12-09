@@ -1,22 +1,22 @@
 "use client";
 
-// Gift boxes, in the app: the gift link's page, the three steps that lead a new user to it, the Claim button under
-// their address, and the box opening. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
+// Gift boxes, in the app: the card every new wallet sees, the Claim button under the address, and the claim modal:
+// the rule, Telegram (one gift per Telegram account, and what the bot can and cannot do), where the gift goes, then
+// the box opening. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, Check, Gift } from "@phosphor-icons/react";
-import { Notice, Sheet, toast, TokenIcon } from "./ui";
+import { ArrowSquareOut, Check, Gift, ShieldCheck } from "@phosphor-icons/react";
+import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 
-export const GIFT_KEY = "nest.gift";
-export const GIFT_CODE = /^[2-9A-HJ-NP-Z]{8}$/;
-type State = { state: "open" | "claimed" | "unknown" | "empty"; left: number; open?: boolean; amount?: number; sent?: boolean; tx?: string | null };
-const readState = async (code: string): Promise<State> => (await fetch(`/api/gift?code=${code}`)).json();
+export type GiftStatus = { open: boolean; left: number; claimed: boolean };
+export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const OPENED = "nest.gift-opened"; // one gift per browser too
 
-/** A gift box, drawn in Nest's lines. The lid lifts when it opens. */
-export function GiftBox({ open = false, size = 120 }: { open?: boolean; size?: number }) {
+/** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
+export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
   return (
-    <svg className="gift-box" data-open={open || undefined} width={size} height={size} viewBox="0 0 120 120" aria-hidden>
+    <svg className="gift-box" data-open={open || undefined} data-locked={locked || undefined} width={size} height={size} viewBox="0 0 120 120" aria-hidden>
       <g className="gift-lid">
         <rect x="16" y="38" width="88" height="20" rx="2" />
         <path className="gift-bow" d="M60 38c-8-14-26-16-24-4 1 6 14 6 24 4zm0 0c8-14 26-16 24-4-1 6-14 6-24 4z" />
@@ -28,61 +28,16 @@ export function GiftBox({ open = false, size = 120 }: { open?: boolean; size?: n
   );
 }
 
-/** /gift/<code>: what the gift is and the one button that starts claiming it in the app. */
-export function GiftIntro({ code }: { code: string }) {
-  const [s, setS] = useState<State | null>(null);
-  useEffect(() => { readState(code).then(setS).catch(() => setS({ state: "unknown", left: 0 })); }, [code]);
-  const start = () => { localStorage.setItem(GIFT_KEY, code); location.assign(`/app?gift=${code}`); };
+/** On the home screen of a wallet that has not opened its gift yet. */
+export function GiftCard({ left, ruleOn, onOpen }: { left: number; ruleOn: boolean; onOpen: () => void }) {
   return (
-    <section className="gift-intro">
-      <GiftBox open={s?.state === "claimed"} size={140} />
-      {!s ? <p className="t-body-sm"> </p> : s.state === "open" ? (
-        <>
-          <h1 className="t-display">A USDC gift from Nest</h1>
-          <p className="t-lead">Make your Nest wallet, set your rule, then open the box. What&rsquo;s inside lands in your wallet and is invested your way.</p>
-          {s.open === false
-            ? <Notice title="Gifts open soon. Keep this link." />
-            : <button className="btn btn-primary" onClick={start}><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift</button>}
-          <p className="t-meta">One gift per person. Not available in the US.</p>
-        </>
-      ) : s.state === "claimed" ? (
-        <>
-          <h1 className="t-display">This gift has been opened</h1>
-          {s.amount !== undefined && <p className="t-lead">It held <strong>{s.amount.toFixed(2)} USDC</strong>.{s.tx ? " It has landed." : " It is on its way."}</p>}
-          {s.tx && <a className="link" href={`${BASESCAN}/tx/${s.tx}`} target="_blank" rel="noopener noreferrer">View on Basescan <ArrowSquareOut className="icon" size={14} aria-hidden /></a>}
-          <a className="btn btn-secondary" href="/app">Open Nest</a>
-        </>
-      ) : (
-        <>
-          <h1 className="t-display">{s.state === "empty" ? "Every gift has been opened" : "This isn’t one of our gift links"}</h1>
-          <a className="btn btn-secondary" href="/">See what Nest does</a>
-        </>
-      )}
-    </section>
-  );
-}
-
-/** The way to the gift, in three steps; the one to do now carries its button. */
-export function GiftSteps({ signedIn, ruleOn, onSignIn, onSetRule }: { signedIn: boolean; ruleOn: boolean; onSignIn: () => void; onSetRule: () => void }) {
-  const steps = [
-    { label: "Make your Nest wallet", done: signedIn, action: !signedIn && <button className="btn btn-primary btn-s" onClick={onSignIn}>Sign in with a passkey</button> },
-    { label: "Set your rule", detail: "Your gift is invested by it", done: ruleOn, action: signedIn && !ruleOn && <button className="btn btn-primary btn-s" onClick={onSetRule}>Set your rule</button> },
-    { label: "Open your gift", detail: "Claim it under your address in Add money, publicly or through a private link", done: false,
-      action: signedIn && ruleOn && <button className="btn btn-secondary btn-s" onClick={() => document.getElementById("gift-claim")?.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "center" })}>Show me</button> },
-  ];
-  const now = steps.findIndex((s) => !s.done);
-  return (
-    <section className="gift-steps" aria-label="Your gift">
-      <GiftBox size={56} />
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.label} data-state={s.done ? "done" : i === now ? "now" : "later"}>
-            <span className="gift-step-n" aria-hidden>{s.done ? <Check size={14} weight="bold" /> : i + 1}</span>
-            <span><span className="step-label">{s.label}</span>{s.detail && i === now && <span className="t-meta">{s.detail}</span>}</span>
-            {i === now && s.action}
-          </li>
-        ))}
-      </ol>
+    <section className="gift-card" aria-label="Your gift box">
+      <GiftBox locked={!ruleOn} size={72} />
+      <div>
+        <h2 className="t-title">A gift box is waiting for you</h2>
+        <p className="t-body-sm">A random amount of USDC, invested by your rule. {left} left.</p>
+      </div>
+      <button className="btn btn-primary btn-s" onClick={onOpen}><Gift className="icon" size={16} weight="bold" aria-hidden />Claim your gift</button>
     </section>
   );
 }
@@ -107,64 +62,105 @@ function Reels({ amount }: { amount: number | null }) {
 }
 
 type Link = { label: string; box: string };
-/** Under the address in Add money: opens the next box into this wallet, or into one of the user's private links. */
-export function GiftClaim({ code, account, mode, onClaimed }: { code: string; account: string; mode: "public" | "private"; onClaimed: () => void }) {
-  const links: Link[] = mode === "private" ? JSON.parse(localStorage.getItem(`nest.private-links.${account}`) ?? "[]") : [];
-  const [box, setBox] = useState(links[0]?.box ?? "");
-  const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState<number | null>(null);
-  const [landed, setLanded] = useState(false), [tx, setTx] = useState<string | null>(null), [lid, setLid] = useState(false);
+type Props = {
+  open: boolean; onClose: () => void; account: string; ruleOn: boolean;
+  telegram: { linked: boolean } | null; // null while Nest's bot is not running
+  privateOn: boolean; // private links work right now
+  onSetRule: () => void; onConnectTelegram: () => Promise<string>; onRefresh: () => Promise<void>; onClaimed: () => void;
+};
+
+/** The claim, step by step, then the box opening in the same window. */
+export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn, onSetRule, onConnectTelegram, onRefresh, onClaimed }: Props) {
+  const links: Link[] = open && privateOn ? JSON.parse(localStorage.getItem(`nest.private-links.${account}`) ?? "[]") : [];
+  const [via, setVia] = useState<"wallet" | string>("wallet"); // the wallet, or a private link's box
+  const [tgUrl, setTgUrl] = useState<string | null>(null), [tgBusy, setTgBusy] = useState(false);
+  const [phase, setPhase] = useState<"steps" | "drawing" | "open">("steps");
+  const [amount, setAmount] = useState<number | null>(null), [lid, setLid] = useState(false);
+  const [landed, setLanded] = useState(false), [tx, setTx] = useState<string | null>(null);
   const [error, setError] = useState("");
   const poll = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   useEffect(() => () => clearInterval(poll.current), []);
-  const to = mode === "private" ? box : account;
+  // While the user is pressing Start in Telegram, look for the link every few seconds.
+  useEffect(() => {
+    if (!open || !tgUrl || telegram?.linked) return;
+    const t = setInterval(() => { onRefresh(); }, 4000);
+    return () => clearInterval(t);
+  }, [open, tgUrl, telegram?.linked, onRefresh]);
+  const linked = !!telegram?.linked, ready = ruleOn && linked;
+  const browserUsed = typeof localStorage !== "undefined" && !!localStorage.getItem(OPENED);
+
+  const connect = async () => {
+    setTgBusy(true); setError("");
+    try { setTgUrl(await onConnectTelegram()); } catch (e) { setError((e as Error).message || "Unable to reach Telegram. Try again."); } finally { setTgBusy(false); }
+  };
   const claim = async () => {
-    setOpen(true); setAmount(null); setError(""); setLanded(false); setLid(false);
-    const started = Date.now();
-    const res = await fetch("/api/gift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, account, to, private: mode === "private" }) });
-    const body = (await res.json().catch(() => ({}))) as { amount?: number; error?: string };
-    if (!res.ok || body.amount === undefined) {
-      setError(body.error ?? "Unable to open the gift right now. Try again.");
-      if (res.status === 409 && /opened/.test(body.error ?? "")) { localStorage.removeItem(GIFT_KEY); }
-      return;
-    }
-    // Let the reels spin a moment even when the server is quick: the draw should feel like one.
-    await new Promise((r) => setTimeout(r, reduced() ? 0 : Math.max(0, 1200 - (Date.now() - started))));
-    setAmount(body.amount);
+    setPhase("drawing"); setAmount(null); setError(""); setLid(false);
+    const started = Date.now(), privately = via !== "wallet";
+    const res = await fetch("/api/gift", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account, to: privately ? via : account, private: privately }) });
+    const body = (await res.json().catch(() => ({}))) as { amount?: number; n?: number; error?: string };
+    if (!res.ok || body.amount === undefined) { setError(body.error ?? "Unable to open the gift right now. Try again."); setPhase("steps"); return; }
+    await new Promise((r) => setTimeout(r, reduced() ? 0 : Math.max(0, 1200 - (Date.now() - started)))); // the draw should feel like one
+    localStorage.setItem(OPENED, "1");
+    setAmount(body.amount); setPhase("open");
     setTimeout(() => setLid(true), reduced() ? 0 : 2000);
-    localStorage.removeItem(GIFT_KEY);
     poll.current = setInterval(async () => {
-      const s = await readState(code).catch(() => null);
-      if (s?.sent) { clearInterval(poll.current); setLanded(true); setTx(s.tx ?? null); }
+      const s = (await (await fetch(`/api/gift?n=${body.n}`)).json().catch(() => null)) as { sent: boolean; tx: string | null } | null;
+      if (s?.sent) { clearInterval(poll.current); setLanded(true); setTx(s.tx); }
     }, 3000);
   };
-  const close = (o: boolean) => { if (o) return; setOpen(false); if (amount !== null) { clearInterval(poll.current); onClaimed(); } };
-  const ready = mode === "public" || !!box;
+  const close = (o: boolean) => { if (o) return; clearInterval(poll.current); onClose(); if (phase === "open") { onClaimed(); setPhase("steps"); } };
+
+  const step = (done: boolean, now: boolean, n: number, label: string, body?: React.ReactNode) => (
+    <li data-state={done ? "done" : now ? "now" : "later"}>
+      <span className="gift-step-n" aria-hidden>{done ? <Check size={14} weight="bold" /> : n}</span>
+      <div><span className="step-label">{label}</span>{body}</div>
+    </li>
+  );
   return (
-    <div className="gift-claim" id="gift-claim">
-      {mode === "private" && links.length > 1 && (
-        <label className="field">
-          <span className="t-label">Send the gift through</span>
-          <select value={box} onChange={(e) => setBox(e.target.value)}>{links.map((l) => <option key={l.box} value={l.box}>{l.label}</option>)}</select>
-        </label>
-      )}
-      <button className="btn btn-primary" onClick={claim} disabled={!ready}>
-        <Gift className="icon" size={18} weight="bold" aria-hidden />{mode === "private" ? "Claim your gift privately" : "Claim your gift"}
-      </button>
-      {!ready && <p className="t-body-sm">Make a private link first, or switch to Public.</p>}
-      <Sheet open={open} onOpenChange={close} title="Your gift">
+    <Sheet open={open} onOpenChange={close} title="Your gift box">
+      {phase === "steps" ? (
+        <div className="gift-modal">
+          <GiftBox locked={!ready} size={88} />
+          <ol className="gift-steps">
+            {step(true, false, 1, "Your Nest wallet")}
+            {step(ruleOn, !ruleOn, 2, "Set your rule", !ruleOn && <>
+              <p className="t-meta">Your gift is invested by it, like any payment.</p>
+              <button className="btn btn-primary btn-s" onClick={() => { onClose(); onSetRule(); }}>Set your rule</button>
+            </>)}
+            {step(linked, ruleOn && !linked, 3, "Connect Telegram", !linked && <>
+              <div className="gift-why">
+                <ShieldCheck className="icon" size={18} aria-hidden />
+                <p className="t-meta">It keeps gifts to one per person. Nest&rsquo;s bot only sends you messages: when money lands and what it bought. It can&rsquo;t move money, sign anything or see your keys. Disconnect it any time.</p>
+              </div>
+              {!telegram ? <p className="t-body-sm">Telegram is down for a moment. Try again soon.</p>
+                : tgUrl ? <><a className="btn btn-primary btn-s" href={tgUrl} target="_blank" rel="noopener noreferrer">Open Telegram</a><p className="t-meta">Press Start in the chat. This updates by itself.</p></>
+                : <button className="btn btn-secondary btn-s" disabled={!ruleOn || tgBusy} data-loading={tgBusy} onClick={connect}>Connect Telegram</button>}
+            </>)}
+            {step(false, ready, 4, "Open your box", ready && links.length > 0 && (
+              <div className="track" role="group" aria-label="Where the gift goes">
+                <button aria-pressed={via === "wallet"} onClick={() => setVia("wallet")}>To my wallet</button>
+                {links.map((l) => <button key={l.box} aria-pressed={via === l.box} onClick={() => setVia(l.box)}>Private: {l.label}</button>)}
+              </div>
+            ))}
+          </ol>
+          {error && <Notice tone="warning" title={error} />}
+          {browserUsed && <p className="t-body-sm">A gift was already opened in this browser.</p>}
+          <button className="btn btn-primary" disabled={!ready || browserUsed} onClick={claim}><Gift className="icon" size={18} weight="bold" aria-hidden />Open your gift box</button>
+          <p className="t-meta">One gift per person. Not available in the US.</p>
+        </div>
+      ) : (
         <div className="gift-reveal" data-landed={amount !== null || undefined}>
           <GiftBox open={lid} size={96} />
-          {error ? <Notice tone="warning" title={error} /> : <Reels amount={amount} />}
+          <Reels amount={amount} />
           <p className="t-body-sm" aria-live="polite">
-            {error ? " " : amount === null ? "Drawing your gift…"
-              : landed ? (mode === "private" ? "It reached your private link. It comes to your wallet through the pool on that link’s payout schedule, then your rule invests it." : "Landed in your wallet. Your rule invests its share within a minute.")
+            {amount === null ? "Drawing your gift…"
+              : landed ? (via !== "wallet" ? "It reached your private link. It comes to your wallet through the pool on that link’s payout schedule, then your rule invests it." : "Landed in your wallet. Your rule invests its share within a minute, and Telegram tells you.")
               : "On its way to your Nest."}
           </p>
           {tx && <a className="link" href={`${BASESCAN}/tx/${tx}`} target="_blank" rel="noopener noreferrer">View on Basescan <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>}
-          {amount !== null && <button className="btn btn-secondary" onClick={() => { close(false); toast("Gift opened"); }}>Done</button>}
+          {amount !== null && <button className="btn btn-secondary" onClick={() => close(false)}>Done</button>}
         </div>
-      </Sheet>
-    </div>
+      )}
+    </Sheet>
   );
 }

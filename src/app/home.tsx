@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowSquareOut, CaretRight, ChartLineUp, CircleNotch, House, LinkSimple, Receipt, SignOut, Wallet } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, ChartLineUp, CircleNotch, Gift, House, LinkSimple, Receipt, SignOut, Wallet } from "@phosphor-icons/react";
 import { Activity, Balance, BankrCard, Holdings, RulePanel, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
 import { AnimatedLockup, ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
@@ -9,7 +9,7 @@ import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Puls
 import { stringToHex } from "viem";
 import { Address, copy, Notice, Said, Sheet, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
-import { GiftClaim, GiftSteps, GIFT_CODE, GIFT_KEY } from "./gift";
+import { GiftCard, GiftModal, giftStatus, type GiftStatus } from "./gift";
 import { SendSheet } from "./send";
 import { BASESCAN, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
 import { WEIGHT_DEFAULT } from "@/lib/rules";
@@ -88,16 +88,11 @@ export function Home({ area }: { area: "landing" | "app" }) {
   }, [area]);
   useEffect(() => { document.documentElement.toggleAttribute("data-past-hero", pastHero); }, [pastHero]);
 
-  // A gift link (/gift/<code>) sends its holder here with ?gift=; the code is kept until the box is opened.
-  const [giftCode, setGiftCode] = useState<string | null>(null);
-  useEffect(() => {
-    if (area !== "app") return;
-    const fromUrl = new URLSearchParams(location.search).get("gift")?.toUpperCase();
-    if (fromUrl && GIFT_CODE.test(fromUrl)) localStorage.setItem(GIFT_KEY, fromUrl);
-    const c = localStorage.getItem(GIFT_KEY);
-    setGiftCode(c && GIFT_CODE.test(c) ? c : null);
-  }, [area]);
-  const giftDone = () => { setGiftCode(null); if (account) load(account); };
+  // Gift boxes: every wallet that has not opened one sees it, claims it in a modal (rule, Telegram, then the box).
+  const [gift, setGift] = useState<GiftStatus | null>(null);
+  const [giftOpen, setGiftOpen] = useState(false);
+  useEffect(() => { if (area === "app" && ready) giftStatus(account ?? undefined).then(setGift).catch(() => {}); }, [area, ready, account]);
+  const giftWaiting = !!gift?.open && !gift.claimed;
 
   const [connectOpen, setConnectOpen] = useState(false);
   useEffect(() => {
@@ -227,6 +222,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   };
 
   const on = !!(view?.rule && view.permission);
+  const refresh = useCallback(async () => { if (account) await load(account); }, [account, load]);
   // The smallest payment the rule can invest: its invest share has to reach the minimum buy (MIN_LEG).
   const least = on ? (Math.ceil(5000 / (100 - view!.rule!.keep)) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) : "";
   const rule = (
@@ -315,11 +311,10 @@ export function Home({ area }: { area: "landing" | "app" }) {
       ) : !account ? (
         <main className="page app" id="content" tabIndex={-1} data-ready={ready || undefined}>
           <h1 className="sr-only">Nest</h1>
-          {giftCode && <GiftSteps signedIn={false} ruleOn={false} onSignIn={() => setConnectOpen(true)} onSetRule={() => {}} />}
           <section className="panel connect-panel" aria-labelledby="connect-title">
             <NestMark size={44} />
             <h2 className="t-heading" id="connect-title">Connect your wallet</h2>
-            <p className="t-body-sm">Your balance, rule, stocks and payments show here.</p>
+            <p className="t-body-sm">{gift?.open ? `A gift box of USDC is waiting for you: make your Nest wallet to open it. ${gift.left} left.` : "Your balance, rule, stocks and payments show here."}</p>
             <button className="btn btn-primary" onClick={() => setConnectOpen(true)} disabled={!ready}><Wallet className="icon" size={18} weight="bold" aria-hidden />Connect wallet</button>
           </section>
           <PriceTape prices={pulse?.prices ?? []} />
@@ -340,7 +335,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
               action={<button className="link-btn" onClick={() => load(account)}>Retry</button>} />
           )}
           <div className="tabpane" data-tab="home">
-            {giftCode && <GiftSteps signedIn ruleOn={on} onSignIn={() => {}} onSetRule={() => setRuleOpen(true)} />}
+            {giftWaiting && <GiftCard left={gift!.left} ruleOn={on} onOpen={() => setGiftOpen(true)} />}
             <Balance usdc={view?.usdc ?? 0} inStocks={(view?.holdings ?? []).reduce((s, h) => s + (h.now ?? 0), 0)} week={view?.week ?? null} loading={!view}
               rule={on ? view!.rule : null} onEditRule={() => setRuleOpen(true)} onSend={() => setSendOpen(true)}
               onReceive={() => document.getElementById("add")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })} />
@@ -364,7 +359,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
                 </div>
                 {on && privateLinksOn && mode === "private" ? <>
                   <PrivateLinks account={account as `0x${string}`} live={!!pulse?.privatePay} />
-                  {giftCode && <GiftClaim code={giftCode} account={account} mode="private" onClaimed={giftDone} />}
+                  {giftWaiting && <button className="btn btn-primary gift-claim-btn" onClick={() => setGiftOpen(true)}><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift</button>}
                 </> : <>
                 <p className="t-body-sm">
                   {on ? `Invested ${view!.rule!.settled ? settleWait(pulse?.settleSeconds) : "about a minute"} after it lands.`
@@ -379,7 +374,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
                     </button>
                   )}
                 </div>
-                {giftCode && on && <GiftClaim code={giftCode} account={account} mode="public" onClaimed={giftDone} />}
+                {giftWaiting && <button className="btn btn-primary gift-claim-btn" onClick={() => setGiftOpen(true)}><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift</button>}
                 <Notice tone="warning" title="Base network only. USDC sent on another network does not arrive." />
                 {on && <Notice title="Sending from Binance, Bybit or another exchange">
                   <ol className="howto">
@@ -411,6 +406,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
               {view!.telegram && <TelegramCard linked={view!.telegram.linked} onConnect={() => telegram("connect")} onDisconnect={async () => { await telegram("disconnect"); }} />}
             </div></div>
           )}
+          <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} account={account} ruleOn={on} telegram={view?.telegram ? { linked: view.telegram.linked } : null}
+            privateOn={on && privateLinksOn && !!pulse?.privatePay} onSetRule={() => setRuleOpen(true)} onConnectTelegram={() => telegram("connect")}
+            onRefresh={refresh} onClaimed={() => { setGift((g) => (g ? { ...g, claimed: true } : g)); load(account); }} />
           <nav className="tabbar" aria-label="Sections" style={{ "--t": TABS.findIndex((x) => x[0] === tab) } as React.CSSProperties}>
             <div className="tabbar-track">
               {TABS.map(([id, label, Icon]) => (
