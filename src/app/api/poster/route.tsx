@@ -4,102 +4,128 @@ import { ImageResponse } from "next/og";
 import { isAddress } from "viem";
 import { BASE_D, REED_D, RIM_D } from "../../mark-animation";
 import { getDb } from "@/lib/db";
-import { giftState } from "@/lib/gift";
 import { WEIGHT_DEFAULT } from "@/lib/rules";
-import { STOCKS } from "@/lib/stocks";
 
-// The poster a gift's opener saves and shares: they claimed USDC and their rule turned it into stock tokens, with
-// their own picks; then what Nest is, how to start, how many boxes are left, the site. No amount: boxes stay a surprise.
-// ?account= fills in that wallet's rule; without it, a sample mix.
+// The poster a gift's opener saves and shares: they claimed USDC and their rule turned it into stock tokens (their own
+// picks and split, read from their saved rule with ?account=; a sample mix without it), every gift box drawn with the
+// opened ones faded, four steps as pictures, and the site. No gift amount: boxes stay a surprise.
 export const dynamic = "force-dynamic";
-const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99", SURFACE = "#f6f1e6", BLUE = "#0000ff";
-const STEPS = ["Make a Nest wallet with a passkey", "Set your rule: keep, invest, a weekly limit", "Connect Telegram", "Open your gift box"];
-const nameOf = (t: string) => (STOCKS.find((s) => s.ticker === t)?.name ?? t).replace(/,? (Inc\.?|Corporation|PBC|Corp\.?)$/i, "");
+const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99", SURFACE = "#f6f1e6", BLUE = "#0000ff", FADED = "#d8d0bf";
 const png = async (t: string) => `data:image/png;base64,${(await readFile(join(process.cwd(), "public/tokens", `${t}.png`))).toString("base64")}`;
 
+/** A small gift box: open boxes are faded, sealed ones in ink with the olive ribbon. */
+const Box = ({ size, opened }: { size: number; opened?: boolean }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40">
+    <rect x="5" y="13" width="30" height="7" rx="1" fill={opened ? PAPER : PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
+    <rect x="7" y="20" width="26" height="16" rx="1" fill={PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
+    <rect x="18" y="13" width="4" height="23" fill={opened ? FADED : OLIVE} />
+  </svg>
+);
+
 export async function GET(req: Request) {
+  const db = getDb();
   const a = new URL(req.url).searchParams.get("account")?.toLowerCase();
-  const rule = a && isAddress(a) ? (getDb().prepare("SELECT keep_bps, stocks, weights FROM rules WHERE account = ?").get(a) as { keep_bps: number; stocks: string; weights: string | null } | undefined) : undefined;
+  const rule = a && isAddress(a) ? (db.prepare("SELECT keep_bps, stocks, weights FROM rules WHERE account = ?").get(a) as { keep_bps: number; stocks: string; weights: string | null } | undefined) : undefined;
   const picks = rule ? (JSON.parse(rule.stocks) as string[]).slice(0, 4) : ["NVDA", "ANT"];
   const w = JSON.parse(rule?.weights ?? "{}") as Record<string, number>, total = picks.reduce((t, x) => t + (w[x] ?? WEIGHT_DEFAULT), 0);
   const invest = rule ? 100 - rule.keep_bps / 100 : 25;
-  const [usdc, ...logos] = await Promise.all([png("USDC"), ...picks.map(png)]);
-  const { left, open } = giftState();
+  const boxes = db.prepare("SELECT status FROM gift_boxes ORDER BY n").all() as { status: string }[];
+  const left = boxes.filter((b) => b.status === "sealed").length;
+  const [usdc, telegram, ...logos] = await Promise.all([png("USDC"), png("TELEGRAM"), ...picks.map(png)]);
   const font = (n: number) => readFile(join(process.cwd(), "src/app/api/poster/fonts", `SchibstedGrotesk-${n}.ttf`));
   const [regular, bold] = await Promise.all([font(500), font(800)]);
-  // Rays around the open box: short strokes in ink and olive, the box's own colours.
   const rays = Array.from({ length: 14 }, (_, i) => {
-    const t = (Math.PI * (i + 0.5)) / 14 + Math.PI, r1 = 118, r2 = i % 2 ? 150 : 168;
-    return { x1: 160 + Math.cos(t) * r1, y1: 150 + Math.sin(t) * r1 * 0.9, x2: 160 + Math.cos(t) * r2, y2: 150 + Math.sin(t) * r2 * 0.9, c: i % 3 ? INK : OLIVE };
+    const t = (Math.PI * (i + 0.5)) / 14 + Math.PI, r1 = 112, r2 = i % 2 ? 142 : 160;
+    return { x1: 150 + Math.cos(t) * r1, y1: 140 + Math.sin(t) * r1 * 0.9, x2: 150 + Math.cos(t) * r2, y2: 140 + Math.sin(t) * r2 * 0.9, c: i % 3 ? INK : OLIVE };
   });
+  const mark = (s: number) => (
+    <svg width={s} height={s} viewBox="0 0 100 100">
+      <path d={BASE_D} fill={INK} />
+      <path d={REED_D} fill={OLIVE} stroke={PAPER} strokeWidth="6" />
+      <path d={RIM_D} fill={INK} stroke={PAPER} strokeWidth="3" />
+    </svg>
+  );
+  const steps = [
+    { label: "Wallet", icon: mark(64) },
+    { label: "Rule", icon: <svg width="64" height="64" viewBox="0 0 64 64"><path d="M10 18h44M10 32h44M10 46h44" stroke={INK} strokeWidth="5" strokeLinecap="round" /><circle cx="22" cy="18" r="7" fill={PAPER} stroke={INK} strokeWidth="5" /><circle cx="42" cy="32" r="7" fill={OLIVE} stroke={INK} strokeWidth="5" /><circle cx="28" cy="46" r="7" fill={PAPER} stroke={INK} strokeWidth="5" /></svg> },
+    // eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og
+    { label: "Telegram", icon: <img src={telegram} width={64} height={64} alt="" style={{ borderRadius: 32 }} /> },
+    { label: "Open", icon: <Box size={64} /> },
+  ];
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: PAPER, color: INK, padding: "64px 72px", fontFamily: "Schibsted", fontWeight: 500 }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: PAPER, color: INK, padding: "60px 72px", fontFamily: "Schibsted", fontWeight: 500 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <svg width="72" height="72" viewBox="0 0 100 100">
-              <path d={BASE_D} fill={INK} />
-              <path d={REED_D} fill={OLIVE} stroke={PAPER} strokeWidth="6" />
-              <path d={RIM_D} fill={INK} stroke={PAPER} strokeWidth="3" />
-            </svg>
-            <div style={{ fontSize: 50, fontWeight: 800 }}>Nest</div>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 30, color: MUTED }}>
-            <div style={{ width: 26, height: 26, background: BLUE }} />
-            Base mainnet
-          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>{mark(68)}<div style={{ fontSize: 48, fontWeight: 800 }}>Nest</div></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 30, color: MUTED }}><div style={{ width: 26, height: 26, background: BLUE }} />Base mainnet</div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 44, fontSize: 92, lineHeight: 1.0, letterSpacing: -3, fontWeight: 800 }}>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 36, fontSize: 88, lineHeight: 1.0, letterSpacing: -3, fontWeight: 800 }}>
           <div>I just claimed USDC</div>
           <div>from Nest.</div>
           <div style={{ color: OLIVE }}>It turned into stocks.</div>
         </div>
 
-        {/* The moment: the open box, the USDC, and the stock tokens it became. */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 40, padding: "28px 36px", border: `2px solid ${LINE}`, background: SURFACE }}>
-          <svg width="320" height="240" viewBox="0 0 320 240">
+        {/* The moment: the open box, then USDC becoming the opener's own picks, with their split. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34, padding: "18px 32px", border: `2px solid ${LINE}`, background: SURFACE }}>
+          <svg width="300" height="220" viewBox="0 0 300 220">
             {rays.map((r, i) => <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.c} strokeWidth="6" strokeLinecap="round" />)}
-            <g transform="translate(64 40) rotate(-14 30 80)">
-              <rect x="30" y="64" width="176" height="40" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
-              <rect x="108" y="64" width="20" height="40" fill={OLIVE} stroke={INK} strokeWidth="6" />
+            <g transform="translate(58 34) rotate(-14 30 80)">
+              <rect x="30" y="64" width="166" height="38" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
+              <rect x="103" y="64" width="20" height="38" fill={OLIVE} stroke={INK} strokeWidth="6" />
             </g>
-            <rect x="104" y="140" width="152" height="92" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
-            <rect x="170" y="140" width="20" height="92" fill={OLIVE} stroke={INK} strokeWidth="6" />
+            <rect x="96" y="128" width="146" height="86" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
+            <rect x="159" y="128" width="20" height="86" fill={OLIVE} stroke={INK} strokeWidth="6" />
           </svg>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
-              <img src={usdc} width={84} height={84} alt="" style={{ borderRadius: 42 }} />
-              <svg width="110" height="40" viewBox="0 0 110 40"><path d="M4 20 H94 M80 6 L98 20 L80 34" fill="none" stroke={OLIVE} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              <div style={{ display: "flex" }}>
-                {logos.map((src, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og
-                  <img key={picks[i]} src={src} width={84} height={84} alt="" style={{ borderRadius: 42, marginLeft: i ? -18 : 0, border: `4px solid ${SURFACE}` }} />
-                ))}
-              </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
+            <img src={usdc} width={92} height={92} alt="" style={{ borderRadius: 46 }} />
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+              <div style={{ fontSize: 40, fontWeight: 800, color: OLIVE }}>{`${invest}%`}</div>
+              <svg width="96" height="30" viewBox="0 0 96 30"><path d="M4 15 H82 M68 4 L86 15 L68 26" fill="none" stroke={OLIVE} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </div>
-            <div style={{ display: "flex", fontSize: 30, fontWeight: 800 }}>{invest}% went straight into</div>
-            <div style={{ display: "flex", fontSize: 30, color: MUTED, maxWidth: 460 }}>{picks.map((p) => `${nameOf(p)} ${Math.round(((w[p] ?? WEIGHT_DEFAULT) / total) * 100)}%`).join(", ")}</div>
+            {logos.map((src, i) => (
+              <div key={picks[i]} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
+                <img src={src} width={picks.length > 2 ? 70 : 92} height={picks.length > 2 ? 70 : 92} alt="" style={{ borderRadius: 46 }} />
+                <div style={{ fontSize: 24, color: MUTED }}>{`${Math.round(((w[picks[i]] ?? WEIGHT_DEFAULT) / total) * 100)}%`}</div>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 40 }}>
-          <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{open ? `${left} gift boxes of USDC left. Get yours:` : "Get paid in USDC. Invest a share by your rule."}</div>
-          {(open ? STEPS : STEPS.slice(0, 2)).map((s, i) => (
-            <div key={s} style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 30 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 46, height: 46, borderRadius: 23, background: INK, color: PAPER, fontSize: 24, fontWeight: 800 }}>{i + 1}</div>
-              {s}
+        {/* Every gift box: the opened ones faded. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", width: 640, gap: 4 }}>
+            {(boxes.length ? boxes : Array.from({ length: 30 }, () => ({ status: "sealed" }))).map((b, i) => <Box key={i} size={38} opened={b.status !== "sealed"} />)}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+            <div style={{ fontSize: 96, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>{String(boxes.length ? left : 30)}</div>
+            <div style={{ fontSize: 30, color: MUTED }}>{`of ${boxes.length || 30} boxes left`}</div>
+          </div>
+        </div>
+
+        {/* How to start, as pictures. */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34 }}>
+          {steps.map((s, i) => (
+            <div key={s.label} style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+                {s.icon}
+                <div style={{ fontSize: 26, fontWeight: 800 }}>{s.label}</div>
+              </div>
+              {i < steps.length - 1 && <svg width="44" height="24" viewBox="0 0 44 24"><path d="M2 12 H36 M28 4 L38 12 L28 20" fill="none" stroke={LINE} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             </div>
           ))}
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", marginTop: "auto", gap: 18 }}>
-          <div style={{ display: "flex", fontSize: 76, fontWeight: 800, color: BLUE, letterSpacing: -2 }}>nest.timidan.xyz</div>
-          <div style={{ display: "flex", fontSize: 19, color: MUTED, paddingTop: 16, borderTop: `1px solid ${LINE}` }}>One gift per person. Not available in the US. Stock tokens are issued by Coinbase and give no shareholder rights. Not investment advice.</div>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: "auto", gap: 16 }}>
+          <div style={{ display: "flex", fontSize: 80, fontWeight: 800, color: BLUE, letterSpacing: -2 }}>nest.timidan.xyz</div>
+          <div style={{ display: "flex", fontSize: 19, color: MUTED, paddingTop: 14, borderTop: `1px solid ${LINE}` }}>One gift per person. Not available in the US. Stock tokens are issued by Coinbase and give no shareholder rights. Not investment advice.</div>
         </div>
       </div>
     ),
     { width: 1080, height: 1350, fonts: [{ name: "Schibsted", data: regular, weight: 500 }, { name: "Schibsted", data: bold, weight: 800 }] },
   );
 }
+
+// Text in one node per div: the image renderer needs display flex on any div with two children.
