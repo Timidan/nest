@@ -4,8 +4,9 @@
 // on the same database as the operator; it holds no wallet key, only the bot's token. Long polling, so it runs on any
 // machine, no webhook. Only one may poll a bot at a time.
 // Run: node --env-file=.env.local --env-file=telegram.env src/lib/telegram.ts [--once]
-import type { Hex } from "viem";
-import { BASESCAN, erc20Abi, POOL, publicClient, USDC } from "./chain.ts";
+import { pad, parseAbiItem, type Hex } from "viem";
+import { BASESCAN, erc20Abi, POOL, publicClient, REBALANCER, ROUTER, SPM, USDC } from "./chain.ts";
+import { POOLS } from "./pools.ts";
 import { getDb, telegramLink, telegramUnlink, weekSpend } from "./db.ts";
 import { holdingsOf } from "./holdings.ts";
 import { PICKABLE, WEIGHT_DEFAULT } from "./rules.ts";
@@ -110,11 +111,60 @@ async function status(account: string) {
   return lines.join("\n");
 }
 
+const GIFT = process.env.GIFT_ADDRESS?.toLowerCase();
+const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
+const NEST = new Set([ROUTER, SPM, REBALANCER, POOL, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
+const TOKENS = [USDC as Hex, ...STOCKS.filter((s) => PICKABLE.includes(s.ticker)).map((s) => s.token)];
+const amountOf = (token: string, v: bigint) => (token.toLowerCase() === USDC.toLowerCase() ? `${(Number(v) / 1e6).toFixed(2)} USDC` : `${(Number(v) / 1e8).toFixed(5)} ${tickerOf(token)}c`);
+
+/**
+ * Money moving outside Nest, read from Base: USDC or stock leaving a linked wallet, and stock arriving from anyone but
+ * Nest (USDC arriving is already "Landed"). Transfers to or from Nest's own contracts and pools are buys, sales and
+ * payouts, told elsewhere. Starts from the newest block the first time; a few blocks behind the tip after that.
+ */
+async function moves() {
+  const accounts = (db.prepare("SELECT DISTINCT account FROM telegram_chats").all() as { account: string }[]).map((r) => pad(r.account as Hex));
+  const head = (await publicClient.getBlockNumber()) - 3n;
+  const from = BigInt(state("telegram_moves_block") ?? String(head)) + 1n;
+  if (!accounts.length || from > head) return setState("telegram_moves_block", String(head));
+  const to = from + 1999n < head ? from + 1999n : head;
+  const logs = (await Promise.all([
+    publicClient.getLogs({ address: TOKENS, event: transfer, args: { from: accounts as never }, fromBlock: from, toBlock: to }),
+    publicClient.getLogs({ address: TOKENS.slice(1), event: transfer, args: { to: accounts as never }, fromBlock: from, toBlock: to }),
+  ])).flat();
+  const add = db.prepare("INSERT OR IGNORE INTO telegram_events (key, account, text, at) VALUES (?, ?, ?, ?)");
+  for (const l of logs) {
+    const a = l.args.from!.toLowerCase(), b = l.args.to!.toLowerCase(), out = accounts.includes(pad(a as Hex));
+    const other = out ? b : a;
+    if (NEST.has(other) || a === b) continue;
+    const what = amountOf(l.address, l.args.value ?? 0n), link = `${BASESCAN}/tx/${l.transactionHash}`;
+    add.run(`mv:${l.transactionHash}:${l.logIndex}`, out ? a : b, out ? `Sent: ${what} to ${short(other)}. ${link}` : `Received: ${what} from ${short(other)}. ${link}`, Date.now());
+  }
+  setState("telegram_moves_block", String(to));
+}
+
 /** Everything that happened to an account since it was linked, one line each, keyed by event and state. */
 function eventsFor(account: string, since: number): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
+  // The rule: switched on, changed (a new permission over an older one), or turned off (no live permission left).
+  const perms = db.prepare("SELECT hash, created_at, revoked_at FROM permissions WHERE account = ? ORDER BY created_at").all(account) as { hash: string; created_at: number; revoked_at: number | null }[];
+  const rule = db.prepare("SELECT keep_bps, stocks, weights, weekly_cap FROM rules WHERE account = ?").get(account) as { keep_bps: number; stocks: string; weights: string | null; weekly_cap: number } | undefined;
+  const ruleLine = () => {
+    if (!rule) return "";
+    const picked = JSON.parse(rule.stocks) as string[], w = JSON.parse(rule.weights ?? "{}") as Record<string, number>, total = picked.reduce((t, x) => t + (w[x] ?? WEIGHT_DEFAULT), 0);
+    return ` Keep ${rule.keep_bps / 100}%, invest ${100 - rule.keep_bps / 100}% into ${picked.map((x) => `${x} ${Math.round(((w[x] ?? WEIGHT_DEFAULT) / total) * 100)}%`).join(", ")}, up to ${dollars(rule.weekly_cap / 1e6)} a week.`;
+  };
+  perms.forEach((p, i) => {
+    if (p.created_at > since && !p.revoked_at) out.push({ key: `rule:${p.hash}:on`, text: `${i ? "Rule changed." : "Rule on."}${ruleLine()}` });
+    if (p.revoked_at && p.revoked_at > since && !perms.some((q) => !q.revoked_at)) out.push({ key: `rule:${p.hash}:off`, text: "Rule turned off. Nothing new will be invested." });
+  });
+  for (const s of db.prepare("SELECT ticker, hash, signature, revoked_at, created_at FROM sell_limits WHERE account = ? AND (created_at > ? OR revoked_at > ?)").all(account, since, since) as { ticker: string; hash: string; signature: string | null; revoked_at: number | null; created_at: number }[]) {
+    if (s.signature && !s.revoked_at && s.created_at > since) out.push({ key: `sell:${s.hash}:on`, text: `Selling to rebalance allowed for ${s.ticker}.` });
+    if (s.signature && s.revoked_at) out.push({ key: `sell:${s.hash}:off`, text: `Selling ${s.ticker} to rebalance stopped.` });
+  }
+  for (const e of db.prepare("SELECT key, text FROM telegram_events WHERE account = ? AND at > ? ORDER BY at").all(account, since) as { key: string; text: string }[]) out.push(e);
   for (const d of db.prepare("SELECT tx_hash, log_index, from_address, amount FROM deposits WHERE account = ? AND at > ? ORDER BY at").all(account, since) as { tx_hash: string; log_index: number; from_address: string; amount: number }[])
-    out.push({ key: `dep:${d.tx_hash}:${d.log_index}`, text: `Landed: ${usd(d.amount)} from ${d.from_address === POOL?.toLowerCase() ? "a private link" : short(d.from_address)}.` });
+    out.push({ key: `dep:${d.tx_hash}:${d.log_index}`, text: `Landed: ${usd(d.amount)} from ${d.from_address === POOL?.toLowerCase() ? "a private link" : d.from_address === GIFT ? "a Nest gift box" : short(d.from_address)}.` });
   for (const i of db.prepare("SELECT memo, status, usdc_in, reason, tx_hash, delivered FROM investments WHERE account = ? AND updated_at > ? AND status IN ('confirmed', 'skipped', 'failed') ORDER BY updated_at").all(account, since) as { memo: string; status: string; usdc_in: number; reason: string | null; tx_hash: string | null; delivered: string | null }[])
     out.push({ key: `inv:${i.memo}:${i.status}`, text: i.status === "confirmed" ? `Invested ${usd(i.usdc_in)}: ${bought(i.delivered)}. ${BASESCAN}/tx/${i.tx_hash}` : `Not invested: ${i.reason ?? "kept as USDC."}` });
   for (const r of db.prepare("SELECT memo, status, ticker, units, proceeds, reason, tx_hash, delivered FROM rebalances WHERE account = ? AND updated_at > ? AND status IN ('done', 'skipped', 'failed') ORDER BY updated_at").all(account, since) as { memo: string; status: string; ticker: string; units: number; proceeds: number | null; reason: string | null; tx_hash: string | null; delivered: string | null }[])
@@ -152,8 +202,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   ] });
   console.log(`bot @${me.username} live`);
   if (ONCE) { await updates(); await notify(); process.exit(0); }
+  let lastMoves = 0;
   for (;;) {
-    try { await updates(); await notify(); }
+    try {
+      await updates();
+      if (Date.now() - lastMoves > 30_000) { lastMoves = Date.now(); await moves().catch((e) => console.error(new Date().toISOString(), "moves:", e instanceof Error ? e.message : e)); }
+      await notify();
+    }
     catch (e) { console.error(new Date().toISOString(), e instanceof Error ? e.message : e); await new Promise((r) => setTimeout(r, 5_000)); }
   }
 }

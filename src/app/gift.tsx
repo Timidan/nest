@@ -4,7 +4,7 @@
 // the rule, Telegram (one gift per Telegram account, and what the bot can and cannot do), where the gift goes, then
 // the box opening. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, Check, Gift, ShieldCheck } from "@phosphor-icons/react";
+import { ArrowSquareOut, Check, DownloadSimple, Gift, ShieldCheck, XLogo } from "@phosphor-icons/react";
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 
@@ -12,6 +12,10 @@ export type GiftStatus = { open: boolean; left: number; claimed: boolean };
 export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const OPENED = "nest.gift-opened"; // one gift per browser too
+// After opening a box: a reply to the announcement on X, and the poster (/api/poster) to attach or pass on.
+const ANNOUNCEMENT = "2130664119514603706";
+const SHARE_TEXT = "just opened a nest gift box: usdc on base mainnet, and my rule turned a share of it into stock tokens.\n\nstill boxes left. make a nest wallet, set a rule, open yours: nest.timidan.xyz";
+const shareUrl = `https://x.com/intent/post?in_reply_to=${ANNOUNCEMENT}&text=${encodeURIComponent(SHARE_TEXT)}`;
 
 /** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
 export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
@@ -158,7 +162,14 @@ export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn,
               : "On its way to your Nest."}
           </p>
           {tx && <a className="link" href={`${BASESCAN}/tx/${tx}`} target="_blank" rel="noopener noreferrer">View on Basescan <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>}
-          {amount !== null && <button className="btn btn-secondary" onClick={() => close(false)}>Done</button>}
+          {amount !== null && <>
+            <div className="gift-share">
+              <a className="btn btn-primary" href={shareUrl} target="_blank" rel="noopener noreferrer"><XLogo className="icon" size={18} weight="bold" aria-hidden />Post on X</a>
+              <a className="btn btn-secondary" href="/api/poster" download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
+            </div>
+            <p className="t-meta">Help someone else open a box: post it, or send them the poster.</p>
+            <button className="btn btn-quiet" onClick={() => close(false)}>Done</button>
+          </>}
         </div>
       )}
     </Sheet>

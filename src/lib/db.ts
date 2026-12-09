@@ -161,6 +161,11 @@ CREATE TABLE gift_accounts (account TEXT PRIMARY KEY, claimed_at INTEGER NOT NUL
 CREATE TABLE gift_chats (chat_id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);
 CREATE TABLE gift_ips (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day));
 `,
+  `
+-- What the Telegram bot read from Base itself: USDC or stock leaving a linked wallet, and stock arriving from outside
+-- Nest. One row per transfer, so each is told once.
+CREATE TABLE telegram_events (key TEXT PRIMARY KEY, account TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
+`,
 ];
 
 let db: DatabaseSync | undefined;

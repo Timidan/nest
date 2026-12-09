@@ -892,6 +892,8 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .reel-strip[data-spin] { animation: reel-spin 320ms linear infinite; transition: none; }
 @keyframes reel-spin { to { transform: translateY(-25%); } }
 .gift-reveal[data-landed] .reels { color: var(--accent-ink); }
+.gift-share { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.gift-share > .btn { flex: 1 1 180px; }
 @media (max-width: 640px) {
   .gift-card { grid-template-columns: auto minmax(0, 1fr); border-radius: var(--r-card); }
   .gift-card > .btn { grid-column: 1 / -1; width: 100%; }
