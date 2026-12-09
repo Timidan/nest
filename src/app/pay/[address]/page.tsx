@@ -1,6 +1,6 @@
 import { getAddress, isAddress } from "viem";
 import { encode } from "uqr";
-import { TopBar } from "../../account";
+import { SiteFooter, TopBar } from "../../account";
 import { Ground } from "../../ground";
 import { getDb } from "@/lib/db";
 import { PayForm } from "./pay-form";
@@ -37,6 +37,7 @@ export default async function Pay({ params, searchParams }: { params: Promise<{ 
           </section>
         )}
       </main>
+      <SiteFooter />
     </>
   );
 }

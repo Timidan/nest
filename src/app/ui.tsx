@@ -20,7 +20,7 @@ export function Toaster() {
     <SonnerToaster
       position="bottom-center"
       gap={8}
-      mobileOffset={{ bottom: 84 }}
+      mobileOffset={{ bottom: "calc(84px + env(safe-area-inset-bottom))" }}
       toastOptions={{
         unstyled: true,
         classNames: { toast: "toast", title: "toast-title", description: "toast-desc", actionButton: "toast-action", icon: "toast-icon" },

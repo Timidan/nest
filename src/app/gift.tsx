@@ -4,7 +4,7 @@
 // the rule, Telegram (one gift per Telegram account, and what the bot can and cannot do), where the gift goes, then
 // the box opening. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, Check, DownloadSimple, Gift, ShieldCheck, XLogo } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Gift, ShieldCheck, XLogo } from "@phosphor-icons/react";
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 
@@ -46,7 +46,7 @@ const ago = (at: number) => { const s = Math.max(1, Math.round((Date.now() - at)
  * The landing page's gift event, while it runs: every box drawn (opened ones faded), how many are left, the latest
  * openings as they happen, and the way in. Polls every ten seconds; a new opening slides in at the top.
  */
-export function GiftEvent() {
+function useGift() {
   const [s, setS] = useState<GiftStatus | null>(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -56,10 +56,28 @@ export function GiftEvent() {
     const t = setInterval(pull, 10_000), c = setInterval(() => tick((n) => n + 1), 5_000);
     return () => { live = false; clearInterval(t); clearInterval(c); };
   }, []);
+  return s;
+}
+
+/** The top of the landing page while gifts run: one line, its height kept from the first paint so nothing below jumps. */
+export function GiftStrip() {
+  const s = useGift();
+  if (s && (!s.total || !s.left)) return null;
+  return (
+    <a className="gift-strip" href="/app" aria-label={s ? `${s.left} of ${s.total} USDC gift boxes left on Base mainnet. Claim yours` : "USDC gift boxes on Base mainnet"}>
+      <Gift className="icon" size={18} weight="fill" aria-hidden />
+      <span>{s ? <><b className="t-data">{s.left} of {s.total}</b> USDC gift boxes left on Base mainnet</> : "USDC gift boxes on Base mainnet"}</span>
+      <span className="gift-strip-go">Claim yours <ArrowRight className="icon" size={16} weight="bold" aria-hidden /></span>
+    </a>
+  );
+}
+
+export function GiftEvent() {
+  const s = useGift();
   if (!s || !s.total) return null;
   const opened = s.total - s.left;
   return (
-    <section className="gift-event" aria-label="Gift boxes">
+    <section className="section" id="gifts" aria-label="Gift boxes"><div className="gift-event">
       <div className="ge-main">
         <GiftBox open={opened > 0} size={104} />
         <div className="ge-copy">
@@ -85,7 +103,7 @@ export function GiftEvent() {
           ))}
         </ol>
       )}
-    </section>
+    </div></section>
   );
 }
 
@@ -106,6 +124,7 @@ export function GiftCard({ left, ruleOn, onOpen }: { left: number; ruleOn: boole
 /** Four reels: d.dd. Spinning while the box is drawn, then each lands on its digit, left to right. */
 function Reels({ amount }: { amount: number | null }) {
   const digits = amount === null ? null : amount.toFixed(2).replace(".", "").padStart(3, "0").split("").map(Number);
+  const whole = digits ? digits.length - 2 : 1; // reels before the point
   const reel = (i: number) => (
     <span className="reel" key={i} aria-hidden>
       <span className="reel-strip" data-spin={digits === null || undefined}
@@ -117,7 +136,7 @@ function Reels({ amount }: { amount: number | null }) {
   return (
     <div className="reels" role="img" aria-label={amount === null ? "Drawing your gift" : `${amount.toFixed(2)} USDC`}>
       <TokenIcon ticker="USDC" size={36} />
-      {reel(0)}<span className="reel-dot">.</span>{reel(1)}{reel(2)}
+      {Array.from({ length: whole }, (_, i) => reel(i))}<span className="reel-dot">.</span>{reel(whole)}{reel(whole + 1)}
     </div>
   );
 }
@@ -210,7 +229,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
                 <p className="t-meta">It keeps gifts to one per person. Nest&rsquo;s bot only sends you messages: when money lands and what it bought. It can&rsquo;t move money, sign anything or see your keys. Disconnect it any time.</p>
               </div>
               {!telegram ? <p className="t-body-sm">Telegram is down for a moment. Try again soon.</p>
-                : tgUrl ? <><a className="btn btn-primary btn-s" href={tgUrl} target="_blank" rel="noopener noreferrer">Open Telegram</a><p className="t-meta">Press Start in the chat. This updates by itself.</p></>
+                : tgUrl ? <><a className="btn btn-primary btn-s" href={tgUrl} target="_blank" rel="noopener noreferrer">Open Telegram</a><p className="t-meta gift-wait"><CircleNotch className="icon spin" size={14} aria-hidden />Waiting for you to press Start in Telegram…</p></>
                 : <button className="btn btn-secondary btn-s" disabled={!ruleOn || tgBusy} data-loading={tgBusy} onClick={connect}>Connect Telegram</button>}
             </>)}
             {step(false, ready, 4, "Open your box", ready && links.length > 0 && (

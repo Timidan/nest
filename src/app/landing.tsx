@@ -3,8 +3,8 @@
 // The landing page's own parts: the live price tape, usage on Base, how it works and what the contract guarantees.
 import { useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, ArrowSquareOut, EyeSlash, Fingerprint, Key, Pause, Play, Prohibit, Scales, ShieldCheck, Target, Wallet } from "@phosphor-icons/react";
-import { BankrCard, short, TimeAgo } from "./account";
-import { Money, Tip, TokenIcon } from "./ui";
+import { BankrCard, Logos, short, TimeAgo } from "./account";
+import { Money, Skeleton, Tip, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 import { INDEXES } from "@/lib/indexes";
 
@@ -28,7 +28,7 @@ const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", curren
  * filling for each, and a swipe moves on or back.
  */
 type Head = { block: number; at: number } | null | undefined;
-function useNow(on: boolean, every = 200) {
+function useNow(on: boolean, every = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!on) return; const t = setInterval(() => setNow(Date.now()), every); return () => clearInterval(t); }, [on, every]);
   return now;
@@ -88,7 +88,7 @@ export function LiveProof({ pulse, privatePay }: { pulse: Pulse | null; privateP
   const [lead, setLead] = useState(0);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setStill(true);
-    const t = setInterval(() => { setI((x) => x + 1); setBeat((b) => b + 1); }, 2600);
+    const t = setInterval(() => { setI((x) => x + 1); setBeat((b) => b + 1); }, 3600);
     return () => clearInterval(t);
   }, [lead]);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -96,6 +96,11 @@ export function LiveProof({ pulse, privatePay }: { pulse: Pulse | null; privateP
     const from = touch.current; touch.current = null;
     if (!from) return;
     const dx = e.changedTouches[0].clientX - from.x, dy = e.changedTouches[0].clientY - from.y;
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) { // a tap: the left third goes back, the rest moves on
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), back = from.x - r.left < r.width / 3;
+      setI((x) => (back ? Math.max(0, x - 1) : x + 1)); setBeat((b) => b + 1); setLead((l) => l + 1);
+      return;
+    }
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return; // a scroll, not a swipe
     setI((x) => (dx < 0 ? x + 1 : Math.max(0, x - 1))); setBeat((b) => b + 1); setLead((l) => l + 1);
   };
@@ -123,7 +128,7 @@ export function LiveProof({ pulse, privatePay }: { pulse: Pulse | null; privateP
 export function PriceTape({ prices }: { prices: Pulse["prices"] }) {
   const [paused, setPaused] = useState(false);
   const items = prices.filter((p) => p.price);
-  if (!items.length) return <div className="tape-band" aria-hidden />;
+  if (!items.length) return <div className="tape-band" aria-hidden><div className="tape-skel">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} w={96} h={18} />)}</div></div>;
   const row = (hidden: boolean) => (
     <ul className="tape-run" aria-hidden={hidden || undefined}>
       {items.map((p) => (
@@ -131,6 +136,7 @@ export function PriceTape({ prices }: { prices: Pulse["prices"] }) {
           <Tip label={<><strong>{p.name}</strong>{p.ref ? <span className="t-data"> Chainlink {usd(p.ref)}</span> : null}</>}>
             <span className="tape-item">
               <TokenIcon ticker={p.ticker} size={22} />
+              <span className="tape-ticker" aria-hidden>{p.ticker}</span>
               <span className="sr-only">{p.name}</span>
               <span className="t-data">{usd(p.price!)}</span>
             </span>
@@ -151,17 +157,12 @@ export function PriceTape({ prices }: { prices: Pulse["prices"] }) {
 
 /** Nest's indexes: equal-weight baskets, each with its return at the pool price over up to 30 days, and one tap to follow it. */
 export function Indexes() {
-  const [hist, setHist] = useState<Record<string, [number, number][] | null>>({});
+  const [rows, setRows] = useState<Record<string, { r: number | null; days: number }> | null>(null);
   useEffect(() => {
-    // One stock at a time: the price history comes from GeckoTerminal, which refuses bursts.
     let live = true;
-    (async () => {
-      for (const t of [...new Set(INDEXES.flatMap((i) => i.members))]) {
-        const j = (await fetch(`/api/chart?ticker=${t}&range=1m`).then((r) => r.json()).catch(() => ({}))) as { points?: [number, number][] };
-        if (!live) return;
-        setHist((old) => ({ ...old, [t]: j.points?.length ? j.points : null }));
-      }
-    })();
+    fetch("/api/indexes").then((r) => r.json()).then((j: { indexes?: { id: string; r: number | null; days: number }[] }) => {
+      if (live) setRows(Object.fromEntries((j.indexes ?? []).map((x) => [x.id, x])));
+    }).catch(() => live && setRows({}));
     return () => { live = false; };
   }, []);
   const bankr = process.env.NEXT_PUBLIC_BANKR_SKILL_URL; // shown once the skill is published
@@ -181,16 +182,8 @@ export function Indexes() {
       <h2 className="t-section" id="indexes-title">Indexes</h2>
       <ul className="index-list">
         {INDEXES.map((i) => {
-          // Every member measured over the same span: from the latest date all of them have prices for (a newer token
-          // shortens it), to the latest price. Shown only when every member has a history.
-          const series = i.members.map((m) => hist[m]);
-          let r: number | null = null, days = 0;
-          if (series.every((x) => x?.length)) {
-            const start = Math.max(...series.map((x) => x![0][0]));
-            const rs = series.map((x) => { const p0 = x!.find((p) => p[0] >= start)!; return x!.at(-1)![1] / p0[1] - 1; });
-            r = rs.reduce((a, b) => a + b, 0) / rs.length;
-            days = Math.round((Math.min(...series.map((x) => x!.at(-1)![0])) - start) / 86_400_000);
-          }
+          // Every member over the same span (src/app/api/indexes): a newer token shortens it.
+          const { r = null, days = 0 } = rows?.[i.id] ?? {};
           return (
             <li key={i.id}>
               <div className="index-name">
@@ -198,7 +191,8 @@ export function Indexes() {
                 <span className="logo-row">{i.members.map((m) => <TokenIcon key={m} ticker={m} size={22} />)}</span>
               </div>
               <span className="t-data" style={{ color: r === null ? undefined : r >= 0 ? "var(--success)" : "var(--error)" }}>
-                {r === null ? " " : <>{`${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(1)}%`}<span className="t-meta"> {days} days</span></>}
+                {rows === null ? <Skeleton w={96} h={18} /> : r === null ? <span className="t-meta">No price history yet</span> : <>{`${r >= 0 ? "+" : "−"}${Math.abs(r * 100).toFixed(1)}%`}
+                  <Tip label={days < 30 ? "Measured from the first day every stock in it has a price: a newer token shortens the span." : "Measured at the pool price over the last 30 days."}><span className="t-meta index-days" tabIndex={0}> {days} days</span></Tip></>}
               </span>
               <a className="btn btn-secondary btn-s" href={`/?basket=${i.members.map((m) => `${m}:5`).join(",")}#rule`}
                 onClick={(e) => follow(e, i.name, `?basket=${i.members.map((m) => `${m}:5`).join(",")}`)}>Follow</a>
@@ -269,16 +263,27 @@ export function Guarantees({ router }: { router: string | null }) {
 
 /** Usage on Base, live: everything through Nest's router (the team's own wallets included, marked in the table), and the latest buys, each
  * with its transaction on Basescan. */
-export function Usage({ pulse }: { pulse: Pulse }) {
+export function Usage({ pulse }: { pulse: Pulse | null }) {
+  if (!pulse) return <section className="section" id="usage" aria-label="Usage"><Skeleton h={44} /><Skeleton h={160} /></section>;
+  if (!pulse.router) return null;
   const cells: [string, number, boolean][] = [["Accounts", pulse.proof.accounts, false], ["Payments landed", pulse.proof.payments, false], ["Stock buys", pulse.proof.buys, false], ["Invested", pulse.proof.invested, true]];
+  const big = pulse.proof.invested >= 500; // a wall of figures only once the figures carry it
   const recent = pulse.recent ?? [];
   return (
     <section className="section" id="usage" aria-label="Usage">
-      <div className="stats">
-        {cells.map(([label, value, money]) => (
-          <div key={label}><span className="t-label">{label}</span><span className="t-stat"><Money value={value} currency={money} digits={money ? 2 : 0} /></span></div>
-        ))}
-      </div>
+      {big ? (
+        <div className="stats">
+          {cells.map(([label, value, money]) => (
+            <div key={label}><span className="t-label">{label}</span><span className="t-stat"><Money value={value} currency={money} digits={money ? 2 : 0} /></span></div>
+          ))}
+        </div>
+      ) : (
+        <div className="ledger-head">
+          <h2 className="t-title"><TokenIcon ticker="BASE" size={18} />Live on Base mainnet</h2>
+          <span className="t-meta">{pulse.proof.buys} verified {pulse.proof.buys === 1 ? "buy" : "buys"} · {pulse.proof.accounts} {pulse.proof.accounts === 1 ? "account" : "accounts"}</span>
+          <a className="link" href={`${BASESCAN}/address/${pulse.router}`} target="_blank" rel="noopener noreferrer">Router {short(pulse.router)} <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>
+        </div>
+      )}
       {!!pulse.proof.gifts && <p className="t-meta">{pulse.proof.gifts} of these payments {pulse.proof.gifts === 1 ? "was a Nest sign-up gift" : "were Nest sign-up gifts"}.</p>}
       {recent.length > 0 && (
         <div className="buys-table" style={{ overflowX: "auto" }}>
@@ -289,7 +294,7 @@ export function Usage({ pulse }: { pulse: Pulse }) {
                 <tr key={r.tx}>
                   <td>{new Date(r.at).toISOString().slice(0, 16).replace("T", " ")}</td>
                   <td>{r.account}{r.team ? " (team)" : ""}</td>
-                  <td>{r.bought.map((b) => `${b.tokens.toFixed(5)} ${b.ticker}`).join(", ")}</td>
+                  <td><span className="logo-row">{r.bought.map((b) => <Tip key={b.ticker} label={`${b.tokens.toFixed(5)} ${b.ticker}`}><span tabIndex={0} aria-label={`${b.tokens.toFixed(5)} ${b.ticker}`}><TokenIcon ticker={b.ticker} size={20} /></span></Tip>)}</span></td>
                   <td className="r">{usd(r.paid)}</td>
                   <td className="r"><a className="link" href={`${BASESCAN}/tx/${r.tx}`} target="_blank" rel="noopener noreferrer">{short(r.tx)} <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a></td>
                 </tr>
@@ -303,7 +308,7 @@ export function Usage({ pulse }: { pulse: Pulse }) {
           {recent.map((r) => (
             <li key={r.tx}>
               <a className="buy" href={`${BASESCAN}/tx/${r.tx}`} target="_blank" rel="noopener noreferrer">
-                <span className="logo-row">{r.bought.map((b) => <TokenIcon key={b.ticker} ticker={b.ticker} size={22} />)}</span>
+                <Logos tickers={r.bought.map((b) => b.ticker)} size={22} />
                 <span className="buy-paid t-data">{usd(r.paid)}</span>
                 <span className="buy-who t-meta">{r.team ? "team · " : ""}{r.account}</span>
                 <TimeAgo at={r.at} />

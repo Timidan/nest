@@ -4,7 +4,7 @@
 // the user's own position. Hovering the chart (or dragging on a phone) shows the price at that moment.
 import { useEffect, useRef, useState } from "react";
 import { ArrowSquareOut } from "@phosphor-icons/react";
-import { Sheet, TokenIcon } from "./ui";
+import { Sheet, Skeleton, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 import { STOCKS } from "@/lib/stocks";
 
@@ -50,7 +50,7 @@ export function StockSheet({ position, market, onClose }: { position: Position |
             {RANGES.map(([r, label]) => <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{label}</button>)}
           </div>
           {points ? <PriceChart points={points} at={at} onAt={setAt} label={`${t}c price ${SINCE[range]}: ${change === null ? "" : pct(change)}`} />
-            : <div className="chart chart-empty t-body-sm muted">{failed ? "Price history is unavailable right now." : " "}</div>}
+            : failed ? <div className="chart chart-empty t-body-sm muted">Price history is unavailable right now.</div> : <div className="chart chart-loading" aria-label="Loading the price chart"><Skeleton h={180} /></div>}
           <dl className="facts-grid">
             <div><dt>Tokens</dt><dd>{p.units.toFixed(5)} {t}c</dd></div>
             <div><dt>Paid</dt><dd>{p.paid ? usd(p.paid) : "-"}</dd></div>
@@ -73,6 +73,8 @@ function PriceChart({ points, at, onAt, label }: { points: [number, number][]; a
   const x = (i: number) => (i / Math.max(points.length - 1, 1)) * W;
   const y = (v: number) => pad + (1 - (v - lo) / span) * (H - 2 * pad);
   const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p[1]).toFixed(1)}`).join("");
+  const up = points.at(-1)![1] >= points[0][1], base = y(points[0][1]);
+  const money = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD" });
   const pick = (clientX: number) => {
     const r = ref.current!.getBoundingClientRect();
     onAt(Math.round(Math.min(Math.max((clientX - r.left) / r.width, 0), 1) * (points.length - 1)));
@@ -80,8 +82,11 @@ function PriceChart({ points, at, onAt, label }: { points: [number, number][]; a
   return (
     <div className="chart" onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => onAt(null)}>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
-        <path d={d} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <line x1={0} x2={W} y1={base} y2={base} stroke="var(--border-vis)" strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <path d={d} fill="none" stroke={up ? "var(--success)" : "var(--error)"} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       </svg>
+      <span className="chart-hi t-meta" aria-hidden>{money(hi)}</span>
+      <span className="chart-lo t-meta" aria-hidden>{money(lo)}</span>
       {at !== null && (
         <>
           <span className="chart-rule" style={{ left: `${(x(at) / W) * 100}%` }} aria-hidden />

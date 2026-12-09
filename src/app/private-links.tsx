@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowSquareOut, DownloadSimple, LinkSimple, CircleNotch } from "@phosphor-icons/react";
 import { createPublicClient, http, toHex, type Hex } from "viem";
 import { base } from "viem/chains";
-import { copy, Notice, Sheet, toast, Usdc } from "./ui";
+import { copy, Notice, Sheet, Skeleton, toast, Usdc } from "./ui";
 import { BASESCAN, POOL } from "@/lib/chain";
 import { boxAddress, boxHashOf, newSalt, nullifierOf, poolAbi, seal } from "@/lib/privatepay";
 
@@ -134,6 +134,11 @@ export function PrivateLinks({ account, live }: { account: Hex; live: boolean })
       <Sheet open={!!fresh} onOpenChange={(o) => { if (!o) setFresh(null); }} title="Save the recovery file first">
         <div className="stack-s">
           <p className="t-body-sm">You need it to get this link&apos;s money if Nest is offline.</p>
+          <ol className="howto">
+            <li data-done={checking || undefined}>Save the recovery file.</li>
+            <li data-done={saved || undefined}>Choose it again, so Nest can confirm it saved whole on this device.</li>
+            <li>Copy the link and send it to your client.</li>
+          </ol>
           <div className="row">
             <button className="btn btn-primary" onClick={() => { recoveryFile(account, fresh!); setChecking(true); }}>
               <DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save recovery file
@@ -186,11 +191,11 @@ function LinkSheet({ link, status, onClose, actions }: { link: Link | null; stat
             <span className="t-body-sm muted">received through this link</span>
           </div>
           <dl className="facts-grid">
-            <div><dt>Paid out to you</dt><dd>{paid === null ? "-" : <Usdc value={paid / 1e6} />}</dd></div>
-            <div><dt>In the pool, to be paid out</dt><dd>{paid === null ? "-" : <Usdc value={(inNotes - paid) / 1e6} />}</dd></div>
+            <div><dt>Paid out to you</dt><dd>{paid === null ? <Skeleton w={64} h={16} /> : <Usdc value={paid / 1e6} />}</dd></div>
+            <div><dt>In the pool, to be paid out</dt><dd>{paid === null ? <Skeleton w={64} h={16} /> : <Usdc value={(inNotes - paid) / 1e6} />}</dd></div>
             <div><dt>Waiting at the link</dt><dd><Usdc value={(status?.waiting ?? 0) / 1e6} /></dd></div>
           </dl>
-          {payments === null ? <p className="t-body-sm muted">Loading payments…</p> : payments.length === 0 ? <p className="t-body-sm muted">No payments yet.</p> : (
+          {payments === null ? <div className="stack-s"><Skeleton h={36} /><Skeleton h={36} /></div> : payments.length === 0 ? <p className="t-body-sm muted">No payments yet.</p> : (
             <ul className="link-pays">
               {payments.map((p) => (
                 <li key={p.tx}>

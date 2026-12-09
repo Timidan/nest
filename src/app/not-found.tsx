@@ -1,4 +1,4 @@
-import { TopBar } from "./account";
+import { SiteFooter, TopBar } from "./account";
 import { Ground } from "./ground";
 
 export const metadata = { title: "Nest: page not found" };
@@ -14,6 +14,7 @@ export default function NotFound() {
           <a className="link" href="/">Go to Nest</a>
         </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

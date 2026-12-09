@@ -1,4 +1,4 @@
-import { TopBar } from "../account";
+import { SiteFooter, TopBar } from "../account";
 import { Ground } from "../ground";
 
 // Terms and privacy in plain words. Every statement here describes what the code and the contract do today:
@@ -50,13 +50,14 @@ export default function Terms() {
 
         <section className="panel" aria-labelledby="t-privacy">
           <h2 className="t-title" id="t-privacy">What Nest stores</h2>
-          <p>Nest does not ask for your name, email or phone number, and it sets no tracking cookies and runs no analytics.</p>
+          <p>Nest does not ask for your name, email or phone number, and it sets no tracking cookies. Cloudflare, which serves the site, counts page visits for us without cookies (Cloudflare Web Analytics); Nest keeps no analytics of its own.</p>
           <p>For each account Nest keeps: your wallet address, the country your connection came from when you turned your rule on (used only to refuse US visitors), the time of your not-a-US-person statement, your rule, the permission you signed, the USDC payments that landed in your wallet with the address that sent them, and the buys and rebalances made for you. If you allow selling: the sell limits you signed. If you connect Telegram: the id of that chat, and which messages it was sent; disconnecting, or /stop in the chat, removes the chat id. For a private pay link: its payment address and a sealed copy of your wallet address and the link&apos;s secret, which only Nest&apos;s payout worker can open. For a gift box: which box went to which wallet or private link, the Telegram chat that claimed it, and a salted one-way hash of the connection it came from, kept to allow at most two gifts a day per connection.</p>
           <p>Your browser remembers which wallet you signed in with, so you stay signed in on that device. Signing out clears it.</p>
           <p>Payments and buys are public on Base, as every transaction there is. The <a className="link" href="/#usage">home page</a> lists recent buys with a shortened wallet address and a link to the transaction.</p>
           <p>Your passkey is handled by your device and by Base Account. Nest never sees it.</p>
         </section>
       </main>
+      <SiteFooter />
     </>
   );
 }

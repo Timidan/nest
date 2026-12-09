@@ -1,18 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowSquareOut, CaretRight, ChartLineUp, CircleNotch, Gift, House, LinkSimple, Receipt, SignOut, Wallet } from "@phosphor-icons/react";
-import { Activity, Balance, BankrCard, Holdings, PnlCard, RulePanel, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
-import { AnimatedLockup, ModeMark, NestMark } from "./brand";
+import { ArrowSquareOut, ChartLineUp, CircleNotch, House, LinkSimple, Receipt, SignOut, SlidersHorizontal, Wallet } from "@phosphor-icons/react";
+import { Activity, Balance, BankrCard, Holdings, PnlCard, RulePanel, SiteFooter, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
+import { ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
 import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Pulse } from "./landing";
 import { stringToHex } from "viem";
-import { Address, copy, Notice, Said, Sheet, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
+import { Address, copy, Notice, Said, Sheet, Skeleton, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
-import { GiftCard, GiftEvent, GiftModal, giftStatus, type GiftStatus } from "./gift";
+import { GiftCard, GiftEvent, GiftModal, GiftStrip, giftStatus, type GiftStatus } from "./gift";
 import { SendSheet } from "./send";
 import { BASESCAN, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
-import { WEIGHT_DEFAULT } from "@/lib/rules";
+import { MIN_LEG, WEIGHT_DEFAULT } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 
 // Two places, one component. "landing" (/): what Nest does, the rule you can already play with, and the proof, for
@@ -40,19 +40,6 @@ const fetchView = async (a: string): Promise<View> => (await fetch(`/api/account
 // Phones: the signed-in app is three tabs behind a bar at the bottom; wider screens show every section at once.
 const TABS = [["home", "Home", House], ["activity", "Activity", Receipt], ["stocks", "Stocks", ChartLineUp]] as const;
 type Tab = (typeof TABS)[number][0];
-
-const FOOTER = (
-  <footer className="site-foot">
-    <div className="site-foot-in">
-      <p>Not available to US persons. Stock tokens are issued by Coinbase and are not the shares themselves: no shareholder rights, such as voting. Unaudited software. Not investment advice.</p>
-      <nav className="site-foot-links" aria-label="About Nest">
-        <a className="link" href="https://github.com/Timidan/nest" target="_blank" rel="noopener noreferrer">Source code</a>
-        <a className="link" href="https://x.com/Timidan_x" target="_blank" rel="noopener noreferrer">Updates on X</a>
-        <a className="link" href="/terms">Terms and privacy</a>
-      </nav>
-    </div>
-  </footer>
-);
 
 export function Home({ area }: { area: "landing" | "app" }) {
   const [account, setAccount] = useState<string | null>(null);
@@ -86,9 +73,11 @@ export function Home({ area }: { area: "landing" | "app" }) {
   useEffect(() => {
     const el = heroCard.current;
     if (area !== "landing" || !el) return;
-    const io = new IntersectionObserver(([e]) => setPastHero(!e.isIntersecting && e.boundingClientRect.top < 0));
-    io.observe(el);
-    return () => io.disconnect();
+    const check = () => setPastHero(el.getBoundingClientRect().bottom < 56);
+    check();
+    addEventListener("scroll", check, { passive: true });
+    addEventListener("resize", check);
+    return () => { removeEventListener("scroll", check); removeEventListener("resize", check); };
   }, [area]);
   useEffect(() => { document.documentElement.toggleAttribute("data-past-hero", pastHero); }, [pastHero]);
 
@@ -98,16 +87,11 @@ export function Home({ area }: { area: "landing" | "app" }) {
   useEffect(() => { if (area === "app" && ready) giftStatus(account ?? undefined).then(setGift).catch(() => {}); }, [area, ready, account]);
   const giftWaiting = !!gift?.open && !gift.claimed;
 
-  const [connectOpen, setConnectOpen] = useState(false);
   useEffect(() => {
     // The landing page is the same for everyone; only the app reads the connected wallet.
     if (area === "app") setAccount(localStorage.getItem("nest.account"));
     setReady(true);
   }, [area]);
-  // /app without a wallet opens the connect prompt; a first visit with no rule yet opens the rule.
-  useEffect(() => { if (area === "app" && ready && !account) setConnectOpen(true); }, [area, ready, account]);
-  const ruleOffered = useRef(false);
-  useEffect(() => { if (view && !view.rule && !ruleOffered.current) { ruleOffered.current = true; setRuleOpen(true); } }, [view]);
   const load = useCallback(async (a: string) => {
     try {
       const res = await fetch(`/api/account?address=${a}`);
@@ -148,7 +132,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   };
   const headerSignIn = async () => {
     setSigningIn(true);
-    try { await signIn(); setConnectOpen(false); } catch (e) { toast(walletError(e)); } finally { setSigningIn(false); }
+    try { await signIn(); } catch (e) { toast(walletError(e)); } finally { setSigningIn(false); }
   };
   // On the landing page, connecting opens the app (with any ?basket= mix carried along).
   const enter = async () => { await signIn(); location.assign(`/app${location.search}`); };
@@ -228,7 +212,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const on = !!(view?.rule && view.permission);
   const refresh = useCallback(async () => { if (account) await load(account); }, [account, load]);
   // The smallest payment the rule can invest: its invest share has to reach the minimum buy (MIN_LEG).
-  const least = on ? (Math.ceil(5000 / (100 - view!.rule!.keep)) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) : "";
+  const least = on ? (Math.ceil((MIN_LEG * 100) / (100 - view!.rule!.keep) / 1e4) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) : "";
   const rule = (
     <RulePanel
       saved={on ? view!.rule : null}
@@ -253,7 +237,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
       <TopBar
         nav={area === "landing" && (
           <nav aria-label="Main" className="nav-text">
-            <a href="#usage">Usage</a><a href="#how">How it works</a><a href="#safety">Safety</a>
+            <a href="#usage">Usage</a><a href="#how">How it works</a><a href="#indexes">Indexes</a><a href="#safety">Safety</a>
           </nav>
         )}
         right={area === "landing" ? (
@@ -273,10 +257,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
 
       {area === "landing" ? (
         <main className="landing" id="content" tabIndex={-1} data-ready={ready || undefined}>
-          <div className="ge-wrap"><GiftEvent /></div>
+          <div className="ge-wrap"><GiftStrip /></div>
           <section className="hero">
             <div className="hero-copy">
-              <AnimatedLockup size={52} />
               <h1 className="t-display">Your pay lands here and invests itself.</h1>
             </div>
             <div className="hero-card" ref={heroCard}>{rule}</div>
@@ -284,27 +267,24 @@ export function Home({ area }: { area: "landing" | "app" }) {
           </section>
 
           <PriceTape prices={pulse?.prices ?? []} />
-          {pulse?.router && <Usage pulse={pulse} />}
+          <Usage pulse={pulse} />
           <HowItWorks privatePay={pulse?.privatePay} />
+          <GiftEvent />
           <Indexes />
           <Guarantees router={pulse?.router ?? null} />
 
           <section className="section closing" aria-label="Open the app">
             <div className="closing-cta">
+              <div><h2 className="t-heading">Your next payment can invest itself.</h2><p className="t-body-sm">Sign in with a Base passkey. Nothing to install.</p></div>
               <a className="btn btn-primary" href="/app">Open app</a>
             </div>
             {!pulse?.router && <Notice title="Not live on Base yet." />}
             {sample && (
               <div className="cols">
-                <div className="panel">
-                  <div className="panel-head">
-                    <h2 className="t-title">A real Nest account</h2>
-                    <a className="link" href={`${BASESCAN}/address/${SAMPLE}`} target="_blank" rel="noopener noreferrer">
-                      {short(SAMPLE!)} <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span>
-                    </a>
-                  </div>
-                  {sample.holdings.length > 0 && <Holdings rows={sample.holdings} market={pulse?.prices} />}
-                </div>
+                <Holdings rows={sample.holdings} market={pulse?.prices} compact title="A real Nest account" titleLink={
+                  <a className="link" href={`${BASESCAN}/address/${SAMPLE}`} target="_blank" rel="noopener noreferrer">
+                    {short(SAMPLE!)} <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span>
+                  </a>} />
                 <Activity rows={sample.payments} />
               </div>
             )}
@@ -318,19 +298,14 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <h1 className="sr-only">Nest</h1>
           <section className="panel connect-panel" aria-labelledby="connect-title">
             <NestMark size={44} />
-            <h2 className="t-heading" id="connect-title">Connect your wallet</h2>
-            <p className="t-body-sm">{gift?.open ? `A gift box of USDC is waiting for you: make your Nest wallet to open it. ${gift.left} left.` : "Your balance, rule, stocks and payments show here."}</p>
-            <button className="btn btn-primary" onClick={() => setConnectOpen(true)} disabled={!ready}><Wallet className="icon" size={18} weight="bold" aria-hidden />Connect wallet</button>
-          </section>
-          <PriceTape prices={pulse?.prices ?? []} />
-          <Sheet open={connectOpen} onOpenChange={setConnectOpen} title="Connect a wallet">
-            <button className="wallet-option" onClick={headerSignIn} disabled={signingIn}>
-              <TokenIcon ticker="BASE" size={28} />
-              <span><span className="t-title">Base Account</span><span className="t-body-sm">Coinbase's passkey wallet. Nothing to install.</span></span>
-              {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <CaretRight className="icon" size={18} aria-hidden />}
+            <h2 className="t-heading" id="connect-title">Your pay, invested on Base</h2>
+            <p className="t-body-sm">USDC lands in your wallet and your rule buys Coinbase stock tokens with part of it.</p>
+            {gift?.open && <Notice title={`A gift box of USDC is waiting: make your Nest wallet to open it. ${gift.left} left.`} />}
+            <button className="btn btn-primary" onClick={headerSignIn} disabled={!ready || signingIn} data-loading={signingIn}>
+              {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <TokenIcon ticker="BASE" size={18} />}Continue with Base Account
             </button>
-            <p className="t-body-sm">Nest works with a Base Account: your rule is a spend limit it signs, and your stocks stay in it.</p>
-          </Sheet>
+            <p className="t-meta">Coinbase&apos;s passkey wallet. Nothing to install.</p>
+          </section>
         </main>
       ) : (
         <main className="page app" id="content" tabIndex={-1} data-tab={tab} style={{ "--dir": tabDir } as React.CSSProperties}>
@@ -365,7 +340,6 @@ export function Home({ area }: { area: "landing" | "app" }) {
                 </div>
                 {on && privateLinksOn && mode === "private" ? <>
                   <PrivateLinks account={account as `0x${string}`} live={!!pulse?.privatePay} />
-                  {giftWaiting && <button className="btn btn-primary gift-claim-btn" onClick={() => setGiftOpen(true)}><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift</button>}
                 </> : <>
                 <p className="t-body-sm">
                   {on ? `Invested ${view!.rule!.settled ? settleWait(pulse?.settleSeconds) : "about a minute"} after it lands.`
@@ -380,7 +354,6 @@ export function Home({ area }: { area: "landing" | "app" }) {
                     </button>
                   )}
                 </div>
-                {giftWaiting && <button className="btn btn-primary gift-claim-btn" onClick={() => setGiftOpen(true)}><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift</button>}
                 <Notice tone="warning" title="Base network only. USDC sent on another network does not arrive." />
                 {on && <Notice title="Sending from Binance, Bybit or another exchange">
                   <ol className="howto">
@@ -394,7 +367,13 @@ export function Home({ area }: { area: "landing" | "app" }) {
               </section>
             </div>
             <div className="tabpane" data-tab="activity">
-              <Activity rows={view?.payments ?? []} loading={!view} empty={<p className="t-body-sm">No payments yet.</p>} onRetry={async (id) => {
+              <Activity rows={view?.payments ?? []} loading={!view} empty={
+                <div className="empty">
+                  <p className="t-title">No payments yet</p>
+                  <p className="t-body-sm">{on ? "Share your pay link. Each payment shows here as it lands and is invested." : "Set your rule, then share your pay link."}</p>
+                  {on ? <button className="btn btn-secondary btn-s" onClick={() => copy(`${location.origin}/pay/${account}`, "Pay link")}><LinkSimple className="icon" size={16} weight="bold" aria-hidden />Copy my pay link</button>
+                    : <button className="btn btn-secondary btn-s" onClick={() => setRuleOpen(true)}><SlidersHorizontal className="icon" size={16} weight="bold" aria-hidden />Set your rule</button>}
+                </div>} onRetry={async (id) => {
                 const res = await fetch("/api/retry", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account, id }) });
                 toast(res.ok ? "Trying the buy again. It shows here in a minute." : ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Unable to try again. Reload and retry.");
                 await load(account!);
@@ -404,7 +383,15 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <div className="tabpane" data-tab="stocks">
           {view && view.holdings.length > 0
               ? <Holdings rows={view.holdings} market={pulse?.prices} targets={on ? ruleTargets(view.rule!) : undefined} selling={on ? view.selling : undefined} onSelling={selling} />
-              : <section className="panel"><div className="panel-head"><h2 className="t-title">Your stocks</h2></div><p className="t-body-sm">{view ? "No stocks yet." : " "}</p></section>}
+              : <section className="panel"><div className="panel-head"><h2 className="t-title">Your stocks</h2></div>
+                {view ? (
+                  <div className="empty">
+                    <p className="t-title">No stocks yet</p>
+                    <p className="t-body-sm">{on ? "Your rule buys them a minute after USDC lands." : "Set your rule and the next payment buys them."}</p>
+                    {!on && <button className="btn btn-secondary btn-s" onClick={() => setRuleOpen(true)}><SlidersHorizontal className="icon" size={16} weight="bold" aria-hidden />Set your rule</button>}
+                  </div>
+                ) : <div className="stack-s">{[0, 1, 2].map((i) => <Skeleton key={i} h={44} />)}</div>}
+              </section>}
           </div>
           {on && (view!.permission!.approved || view!.telegram) && (
             <div className="tabpane" data-tab="home"><div className="links-row">
@@ -426,7 +413,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
           </nav>
         </main>
       )}
-      {ready && FOOTER}
+      {ready && <SiteFooter />}
       <Toaster />
     </TipProvider>
   );

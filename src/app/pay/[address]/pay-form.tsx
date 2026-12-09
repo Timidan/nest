@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, CheckCircle, CircleNotch, Copy } from "@phosphor-icons/react";
-import { copy, Notice, TipProvider, Toaster, TokenIcon, toast, walletError } from "../../ui";
+import { copy, Notice, TipProvider, Toaster, TokenIcon, toast, Usdc, walletError } from "../../ui";
 import { builderSuffix } from "@/lib/chain";
 
 type Sdk = typeof import("@base-org/account/browser");
@@ -68,12 +68,12 @@ export function PayForm({ to, amount: asked, qr }: { to: string; amount?: string
     <TipProvider>
       <section className="panel pay-card" aria-labelledby="pay-title">
         <div className="panel-head">
-          <h1 className="t-title" id="pay-title">Pay in USDC on Base</h1>
+          <h1 className="t-title with-token" id="pay-title"><TokenIcon ticker="USDC" size={20} />Pay in USDC on Base</h1>
           {asked && AMOUNT.test(asked) && <span className="t-stat">{asked} USDC</span>}
         </div>
         {received > 0 && state !== "paid" && (
           <p className="state-line" role="status"><CheckCircle className="icon" size={18} weight="fill" aria-hidden />
-            Received {+(received / 1e6).toFixed(6)}{received < want ? ` of ${asked}` : ""} USDC
+            Received <Usdc value={received / 1e6} size={16} />{received < want ? ` of ${asked}` : ""}
           </p>
         )}
         <svg className="pay-qr" viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} shapeRendering="crispEdges" role="img" aria-label="QR code of the address">
@@ -87,7 +87,7 @@ export function PayForm({ to, amount: asked, qr }: { to: string; amount?: string
         </div>
         <Notice tone="warning" title="Send only USDC on Base. Other networks and tokens do not arrive." />
         {!withBase && state === "idle" ? (
-          <button className="btn btn-secondary" onClick={() => setWithBase(true)}><TokenIcon ticker="BASE" size={16} />Pay with a Base Account</button>
+          <button className="btn btn-primary" onClick={() => setWithBase(true)}><TokenIcon ticker="BASE" size={16} />Pay with a Base Account</button>
         ) : state === "paid" ? (
           <p className="state-line" role="status"><CheckCircle className="icon" size={18} weight="fill" aria-hidden />Paid {amount} USDC</p>
         ) : state === "sent" ? (
@@ -109,6 +109,9 @@ export function PayForm({ to, amount: asked, qr }: { to: string; amount?: string
               </span>
               {amount !== "" && !valid && <span className="error">Enter at least 0.01 USDC, up to two decimals.</span>}
             </label>
+            <div className="track" role="group" aria-label="Amount">
+              {["10", "25", "50", "100"].map((v) => <button key={v} aria-pressed={amount === v} onClick={() => setAmount(v)} disabled={state !== "idle"}>${v}</button>)}
+            </div>
             <button className="btn btn-primary" onClick={pay} disabled={!sdk || !valid || state !== "idle"} data-loading={state !== "idle"}>
               {state === "idle" ? <><TokenIcon ticker="BASE" size={16} />Pay with Base</> : <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />{state === "paying" ? "Waiting for your wallet…" : "Confirming on Base…"}</>}
             </button>

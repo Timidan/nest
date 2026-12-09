@@ -4,14 +4,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  ArrowClockwise, ArrowDownLeft, ArrowsLeftRight, CaretDown, Copy, Moon, Sun, PaperPlaneTilt, CaretUp, Check, CheckCircle, CircleNotch, Fingerprint, LinkSimple, PencilSimple,
+  ArrowClockwise, ArrowDownLeft, ArrowsLeftRight, CaretDown, CaretRight, Copy, Moon, Sun, PaperPlaneTilt, CaretUp, Check, CheckCircle, CircleNotch, Fingerprint, LinkSimple, PencilSimple,
   ShieldCheck, SlidersHorizontal, XCircle,
 } from "@phosphor-icons/react";
 import { NestMark, Wordmark } from "./brand";
 import { Rehearsal } from "./rehearsal";
 import { StockSheet, type Market } from "./stock";
 import { driftBps, plan, weightsOf } from "../../skills/nest/scripts/lib/engine.mjs";
-import { copy, Meter, Money, Sheet, Skeleton, Steps, Tip, toast, TokenIcon, Usdc, walletError, type Step } from "./ui";
+import { copy, Meter, Money, Sheet, Skeleton, Steps, Tip, TipProvider, toast, TokenIcon, Usdc, walletError, type Step } from "./ui";
 import { PICKABLE, planInvestment, WEIGHT_DEFAULT, WEIGHT_MAX, WEIGHT_MIN } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 import { INDEXES } from "@/lib/indexes";
@@ -88,6 +88,7 @@ function ThemeToggle() {
 /** The header every page shares: brand, section links, the network, light or dark, and the wallet on the right. */
 export function TopBar({ nav, right }: { nav?: React.ReactNode; right?: React.ReactNode }) {
   return (
+    <TipProvider>
     <header className="topbar">
       <a className="skip" href="#content">Skip to content</a>
       <div className="topbar-inner">
@@ -105,6 +106,34 @@ export function TopBar({ nav, right }: { nav?: React.ReactNode; right?: React.Re
         </div>
       </div>
     </header>
+    </TipProvider>
+  );
+}
+
+/** The foot of every page. */
+export function SiteFooter() {
+  return (
+    <footer className="site-foot">
+      <div className="site-foot-in">
+        <p>Not available to US persons. Stock tokens are issued by Coinbase and are not the shares themselves: no shareholder rights, such as voting. Unaudited software. Not investment advice.</p>
+        <nav className="site-foot-links" aria-label="About Nest">
+          <a className="link" href="https://github.com/Timidan/nest" target="_blank" rel="noopener noreferrer">Source code</a>
+          <a className="link" href="https://x.com/Timidan_x" target="_blank" rel="noopener noreferrer">Updates on X</a>
+          <a className="link" href="/terms">Terms and privacy</a>
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
+/** A row of stock logos: at most `max`, then how many more. */
+export function Logos({ tickers, size = 22, max = 4 }: { tickers: string[]; size?: number; max?: number }) {
+  const shown = tickers.length > max ? tickers.slice(0, max - 1) : tickers;
+  return (
+    <span className="logo-row">
+      {shown.map((t) => <TokenIcon key={t} ticker={t} size={size} />)}
+      {tickers.length > shown.length && <span className="logo-more t-data" style={{ height: size, minWidth: size }}>+{tickers.length - shown.length}</span>}
+    </span>
   );
 }
 
@@ -141,7 +170,7 @@ export function Summary({ usdc, inStocks, week, loading, rule, onEditRule, onSen
         <span className="t-label">Your rule</span>
         {loading ? <Skeleton w={110} h={28} /> : rule ? (
           <>
-            <span className="t-stat with-token"><span className="logo-row">{rule.picked.map((t) => <TokenIcon key={t} ticker={t} size={22} />)}</span>{100 - rule.keep}%</span>
+            <span className="t-stat with-token"><Logos tickers={rule.picked} size={22} />{100 - rule.keep}%</span>
             <span className="t-meta">of each payment</span>
             <button className="link-btn rule-edit" onClick={onEditRule}><PencilSimple className="icon" size={14} weight="bold" aria-hidden />Edit rule</button>
           </>
@@ -170,7 +199,7 @@ export function Balance({ usdc, inStocks, week, loading, rule, onEditRule, onSen
       </span>
       <div className="balance-actions">
         <button onClick={onSend} disabled={loading}><span className="ring"><PaperPlaneTilt size={22} weight="bold" aria-hidden /></span>Send</button>
-        <button onClick={onReceive}><span className="ring"><ArrowDownLeft size={22} weight="bold" aria-hidden /></span>Receive</button>
+        <button onClick={onReceive} data-main><span className="ring"><ArrowDownLeft size={22} weight="bold" aria-hidden /></span>Receive</button>
         <button onClick={onEditRule} disabled={loading}><span className="ring"><SlidersHorizontal size={22} weight="bold" aria-hidden /></span>{rule || loading ? "Rule" : "Set rule"}</button>
       </div>
       <ul className="balance-lines">
@@ -181,7 +210,7 @@ export function Balance({ usdc, inStocks, week, loading, rule, onEditRule, onSen
         </li>
         <li>
           <span>Your rule</span>
-          {rule ? <span className="with-token"><span className="logo-row">{rule.picked.map((t) => <TokenIcon key={t} ticker={t} size={20} />)}</span><span className="t-data">{100 - rule.keep}%<span className="rule-of"> of each payment</span></span></span>
+          {rule ? <span className="with-token"><Logos tickers={rule.picked} size={20} /><span className="t-data">{100 - rule.keep}%<span className="rule-of"> of each payment</span></span></span>
             : <span className="t-meta">{loading ? " " : "Off"}</span>}
         </li>
       </ul>
@@ -204,7 +233,7 @@ export function PnlCard({ rows }: { rows: Holding[] }) {
     <section className="pnl" data-up={up || undefined} aria-label="Stocks against keeping it in USDC">
       <div className="pnl-head">
         <span className="t-label">{up ? "You’re up" : "You’re down"}, against keeping it in USDC</span>
-        <span className="pnl-total">{money(diff)}</span>
+        <span className="pnl-total">{diff < 0 ? "−" : "+"}$<Money value={Math.abs(diff)} digits={Math.abs(diff) > 0 && Math.abs(diff) < 0.01 ? 4 : 2} /></span>
         <span className="pnl-pct t-data">{`${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(2)}%`}</span>
       </div>
       <div className="pnl-bars">
@@ -343,6 +372,7 @@ export function RulePanel(props: {
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(""); // names the stock just tapped: phones have no hover for the tooltip
+  const [mixShown, setMixShown] = useState(() => Object.values(carried?.weights ?? saved?.weights ?? {}).some((v) => v !== WEIGHT_DEFAULT));
   // The account reloads every 15 s; only a real change to the saved rule resets the draft, never a mid-edit reload.
   const savedKey = JSON.stringify(saved);
   useEffect(() => {
@@ -411,12 +441,15 @@ export function RulePanel(props: {
         <span>Keep {keep}%</span>
         <span className="invested">Invest {invest}%</span>
       </div>
+      <div className="split-wrap">
       <input
         className="split" type="range" min={0} max={100} step={5} value={keep}
         onChange={(e) => setKeep(Math.min(95, Math.max(20, +e.target.value)))}
         aria-label="Split of each payment" aria-valuetext={`Keep ${keep}%, invest ${invest}%`}
         style={{ "--keep": `${keep}%` } as React.CSSProperties}
       />
+      <span className="split-stop" style={{ left: "20%" }} aria-hidden /><span className="split-stop" style={{ left: "95%" }} aria-hidden />
+      </div>
 
       <div className="rule-row">
         <span className="t-label">Invest in</span>
@@ -431,7 +464,13 @@ export function RulePanel(props: {
 
       {picked.length > 1 && (
         <div className="rule-row">
-          <span className="t-label">Mix</span>
+          <div className="mix-head">
+            <span className="t-label">Mix</span>
+            <button className="link-btn" aria-expanded={mixShown} onClick={() => setMixShown((v) => !v)}>
+              {mixShown ? "Hide" : picked.every((t) => w(t) === WEIGHT_DEFAULT) ? "Equal weights · Customise" : "Custom weights · Edit"}
+            </button>
+          </div>
+          {mixShown && <>
           <ul className="weights" aria-label="Mix of the invested share">
             {picked.map((t) => (
               <li key={t}>
@@ -447,6 +486,7 @@ export function RulePanel(props: {
           <button className="link-btn" onClick={() => copy(`${location.origin}/?basket=${mix(picked)}`, "Basket link")}>
             <LinkSimple className="icon" size={16} aria-hidden />Copy a link to this mix
           </button>
+          </>}
         </div>
       )}
 
@@ -578,9 +618,10 @@ export function Activity({ rows, empty, loading, onRetry }: { rows: Payment[]; e
                   </span>
                   <TimeAgo at={p.at} />
                   <span className="muted tape-line">
-                    {p.tickers?.length ? <span className="logo-row">{p.tickers.map((t) => <TokenIcon key={t} ticker={t} size={18} />)}</span> : null}
+                    {p.tickers?.length ? <Logos tickers={p.tickers} size={18} /> : null}
                     {p.amount !== undefined ? <><Usdc value={p.amount / 1e6} /><span className={p.tickers?.length ? "tape-rest" : "tape-text"}> {p.rest}</span></> : <span className="tape-text">{p.line}</span>}
                   </span>
+                  <CaretRight className="icon row-caret" size={14} aria-hidden />
                 </button>
               </li>
             );
@@ -646,7 +687,7 @@ function MixSheet({ open, onClose, values, targets, selling, onSelling }: { open
   ) : (
     <>
       <p className="t-body-sm">Let Nest also sell what is over target, up to a quarter of each stock a week, to buy what is under. Your wallet asks once for each stock you hold.</p>
-      <div><button className="btn" disabled={!!busy || !onSelling} data-loading={busy === "allow"} onClick={() => act("allow")}>
+      <div><button className="btn btn-primary" disabled={!!busy || !onSelling} data-loading={busy === "allow"} onClick={() => act("allow")}>
         {busy === "allow" && <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />}Allow selling
       </button></div>
     </>
@@ -677,13 +718,13 @@ function MixSheet({ open, onClose, values, targets, selling, onSelling }: { open
  * An integration, drawn: its logo, a strand that draws across when the card comes into view, and the Nest mark, then
  * its one control. The picture says what it connects; the control is the only word.
  */
-function LinkCard({ logo, label, children }: { logo: string; label: string; children: React.ReactNode }) {
+function LinkCard({ logo, label, title, line, children }: { logo: string; label: string; title: string; line: string; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || !("IntersectionObserver" in window)) return setSeen(true);
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.6 });
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setSeen(true); io.disconnect(); } }, { threshold: 0.15 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -692,9 +733,10 @@ function LinkCard({ logo, label, children }: { logo: string; label: string; chil
       <div className="link-pic" aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element -- a 96px static logo */}
         <img src={logo} width={36} height={36} alt="" />
-        <svg className="link-strand" viewBox="0 0 120 24" width="120" height="24"><path d="M2 16C30 2 52 2 60 12S92 22 118 8" pathLength={1} /></svg>
+        <svg className="link-strand" viewBox="0 0 120 24" width="120" height="24"><path className="link-guide" d="M2 16C30 2 52 2 60 12S92 22 118 8" /><path d="M2 16C30 2 52 2 60 12S92 22 118 8" pathLength={1} /></svg>
         <NestMark size={36} />
       </div>
+      <div className="link-copy"><h3 className="t-title">{title}</h3><p className="t-body-sm">{line}</p></div>
       {children}
     </section>
   );
@@ -704,7 +746,7 @@ function LinkCard({ logo, label, children }: { logo: string; label: string; chil
 export function BankrCard({ account, skillUrl }: { account?: string; skillUrl?: string }) {
   const line = skillUrl ? `install the nest skill from ${skillUrl}${account ? ` and connect it to my Nest ${account}` : ""}` : "";
   return (
-    <LinkCard logo="/tokens/BANKR.png" label="Bankr">
+    <LinkCard logo="/tokens/BANKR.png" label="Bankr" title="Bankr agent" line="Copy one line into Bankr and your agent can read your Nest and rebalance it.">
       <button className="btn btn-secondary btn-s" disabled={!line} onClick={() => copy(line, "Bankr line")}>
         <Copy className="icon" size={16} aria-hidden />{line ? "Copy Bankr line" : "Bankr: soon"}
       </button>
@@ -721,11 +763,11 @@ export function TelegramCard({ linked, onConnect, onDisconnect }: { linked: bool
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { toast(walletError(e)); } finally { setBusy(false); } };
   return (
-    <LinkCard logo="/tokens/TELEGRAM.png" label="Telegram">
+    <LinkCard logo="/tokens/TELEGRAM.png" label="Telegram" title="Telegram alerts" line="A message when USDC lands, when it is invested and when your mix rebalances.">
       {linked ? (
         <span className="row"><span className="t-meta">Connected</span><button className="link-btn" disabled={busy} onClick={() => run(async () => { await onDisconnect(); setUrl(null); })}>Disconnect</button></span>
       ) : url ? (
-        <a className="btn btn-primary btn-s" href={url} target="_blank" rel="noopener noreferrer">Open Telegram</a>
+        <span className="row"><a className="btn btn-primary btn-s" href={url} target="_blank" rel="noopener noreferrer">Open Telegram</a><span className="t-meta"><CircleNotch className="icon spin" size={14} aria-hidden /> Waiting for Start in Telegram</span></span>
       ) : (
         <button className="btn btn-secondary btn-s" disabled={busy} data-loading={busy} onClick={() => run(async () => setUrl(await onConnect()))}>
           {busy && <CircleNotch className="icon spin" size={16} weight="bold" aria-hidden />}Connect Telegram
@@ -739,7 +781,7 @@ const COLS = ["Stock", "Tokens", "Paid", "Now", "Change", "Mix"]; // a token can
 /** A rule's picks as target shares (its relative weights, 5 when unset), the way the operator plans buys. */
 export const ruleTargets = (rule: RuleDraft) => { const total = rule.picked.reduce((s, t) => s + (rule.weights?.[t] ?? WEIGHT_DEFAULT), 0); return Object.fromEntries(rule.picked.map((t) => [t, (rule.weights?.[t] ?? WEIGHT_DEFAULT) / total])); };
 /** Holdings: sort by any column. Paid and now are shown when known. */
-export function Holdings({ rows, market, targets, selling, onSelling }: { rows: Holding[]; market?: Market[]; targets?: Record<string, number>; selling?: Selling; onSelling?: (what: SellingAction) => Promise<string | void> }) {
+export function Holdings({ rows, market, targets, selling, onSelling, title = "Your stocks", titleLink, compact }: { rows: Holding[]; market?: Market[]; targets?: Record<string, number>; selling?: Selling; onSelling?: (what: SellingAction) => Promise<string | void>; title?: string; titleLink?: React.ReactNode; compact?: boolean }) {
   const [open, setOpen] = useState<string | null>(null); // the stock whose details are open
   const [mixOpen, setMixOpen] = useState(false);
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 }>({ col: 3, dir: -1 });
@@ -749,19 +791,22 @@ export function Holdings({ rows, market, targets, selling, onSelling }: { rows: 
   const table = rows.map((h) => [h.ticker, h.units, h.paid ?? NaN, h.now ?? NaN, h.paid && h.now ? (h.now - h.paid) / h.paid : NaN, held ? (h.now ?? 0) / held : NaN] as const);
   const sorted = [...table].sort((a, b) => {
     const x = a[sort.col], y = b[sort.col];
-    return (typeof x === "string" ? x.localeCompare(y as string) : ((x as number) || 0) - ((y as number) || 0)) * sort.dir;
+    if (typeof x === "string") return x.localeCompare(y as string) * sort.dir;
+    const nx = Number.isNaN(x as number), ny = Number.isNaN(y as number);
+    if (nx || ny) return nx === ny ? 0 : nx ? 1 : -1; // unknown values last, whichever way it is sorted
+    return ((x as number) - (y as number)) * sort.dir;
   });
   const by = (col: number) => setSort((s) => ({ col, dir: s.col === col ? ((-s.dir) as 1 | -1) : col === 0 ? 1 : -1 }));
   const money = (n: number) => (Number.isNaN(n) ? "-" : usd(n));
   return (
     <section className="panel" id="stocks" aria-labelledby="holdings-title">
-      <div className="panel-head"><h2 className="t-title" id="holdings-title">Your stocks</h2>{targets && held > 0 && <button className="link-btn" onClick={() => setMixOpen(true)}>{gap < 1 ? "On target" : `${gap.toFixed(0)} points off your mix`}</button>}</div>
+      <div className="panel-head"><h2 className="t-title" id="holdings-title">{title}</h2>{titleLink}{targets && held > 0 && <button className="link-btn" onClick={() => setMixOpen(true)}>{gap < 1 ? "On target" : `${gap.toFixed(0)} points off your mix`}</button>}</div>
       <div className="holdings-table" style={{ overflowX: "auto" }}>
         <table className="table">
           <caption className="sr-only">Your stocks. Choose a column heading to sort.</caption>
           <thead>
             <tr>
-              {COLS.map((c, i) => (
+              {COLS.map((c, i) => compact && i === 1 ? null : (
                 <th key={c} className={i ? "r" : undefined} aria-sort={sort.col === i ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
                   <button className="th-btn" onClick={() => by(i)}>
                     {c}
@@ -769,17 +814,19 @@ export function Holdings({ rows, market, targets, selling, onSelling }: { rows: 
                   </button>
                 </th>
               ))}
+              <th aria-hidden />
             </tr>
           </thead>
           <tbody>
             {sorted.map(([t, u, p, n, c, w]) => (
               <tr key={t} className="row-open" onClick={() => setOpen(t)}>
-                <td><button className="row-btn" aria-label={`${shortName(t)}: price chart and details`}><span className="with-token"><TokenIcon ticker={t} size={22} /><span>{shortName(t)}</span></span></button></td>
-                <td className="r">{u.toFixed(5)}</td>
+                <td><button className="row-btn" onClick={(e) => { e.stopPropagation(); setOpen(t); }} aria-label={`${shortName(t)}: price chart and details`}><span className="with-token"><TokenIcon ticker={t} size={22} /><span>{shortName(t)}</span></span></button></td>
+                {!compact && <td className="r">{u.toFixed(5)}</td>}
                 <td className="r">{money(p)}</td>
                 <td className="r">{money(n)}</td>
-                <td className="r">{Number.isNaN(c) ? "-" : `${c >= 0 ? "+" : "−"}${Math.abs(c * 100).toFixed(2)}%`}</td>
+                <td className="r" style={{ color: Number.isNaN(c) ? undefined : c >= 0 ? "var(--success)" : "var(--error)" }}>{Number.isNaN(c) ? "-" : `${c >= 0 ? "+" : "−"}${Math.abs(c * 100).toFixed(2)}%`}</td>
                 <td className="r">{Number.isNaN(w) ? "-" : `${(w * 100).toFixed(0)}%`}{targets && <span className="muted"> / {((targets[t] ?? 0) * 100).toFixed(0)}%</span>}</td>
+                <td className="r"><CaretRight className="icon row-caret" size={14} aria-hidden /></td>
               </tr>
             ))}
           </tbody>

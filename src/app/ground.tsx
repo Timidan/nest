@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 // The page's background: one WebGL canvas fixed behind everything, kept faint so ink on paper always reads.
 // Colours come from the stylesheet (--bg, --ink, --accent), so a change of accent recolours the ground too.
-// 30 frames a second, paused while the tab is hidden, one still frame under reduced motion, plain paper without WebGL.
+// One still frame, drawn again on resize or a theme change; plain paper without WebGL.
 export type GroundKind = "none" | "weave" | "flow" | "contour" | "dapple";
 
 const COMMON = `
@@ -114,7 +114,7 @@ export function Ground({ kind }: { kind: GroundKind }) {
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const u = (n: string) => gl.getUniformLocation(prog, n);
 
-    let time = 30, last = 0, frame = 0;
+    const time = 30;
     const paint = () => {
       gl.uniform1f(u("uTime"), time);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -134,22 +134,12 @@ export function Ground({ kind }: { kind: GroundKind }) {
       gl.uniform1f(u("uDpr"), dpr);
       paint();
     };
-    const tick = (ms: number) => {
-      frame = requestAnimationFrame(tick);
-      const gone = ms - last;
-      if (gone < 33 || document.hidden) return;
-      last = ms;
-      time += Math.min(gone, 100) / 1000;
-      paint();
-    };
     colours();
     resize();
     const recolour = new MutationObserver(() => { colours(); paint(); });
     recolour.observe(document.documentElement, { attributes: true, attributeFilter: ["data-variant", "data-theme"] });
     addEventListener("resize", resize);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) frame = requestAnimationFrame(tick);
     return () => {
-      cancelAnimationFrame(frame);
       recolour.disconnect();
       removeEventListener("resize", resize);
       gl.deleteProgram(prog);
