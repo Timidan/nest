@@ -8,7 +8,7 @@ import { ArrowSquareOut, Check, DownloadSimple, Gift, ShieldCheck, XLogo } from 
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 
-export type GiftStatus = { open: boolean; left: number; total: number; claimed: boolean; recent: { n: number; amount: number; who: string | null; at: number }[] };
+export type GiftStatus = { open: boolean; left: number; total: number; claimed: boolean; recent: { n: number; who: string | null; at: number }[] };
 export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const OPENED = "nest.gift-opened"; // one gift per browser too
@@ -79,7 +79,6 @@ export function GiftEvent() {
               <Gift className="icon" size={16} weight="fill" aria-hidden />
               <span className="ge-who">{r.who ?? "A private link"}</span>
               <span>opened a box</span>
-              <span className="ge-amt"><TokenIcon ticker="USDC" size={16} />{r.amount.toFixed(2)}</span>
               <time className="t-meta">{ago(r.at)}</time>
             </li>
           ))}

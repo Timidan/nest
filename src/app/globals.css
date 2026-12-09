@@ -894,7 +894,7 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .ge-boxes span { aspect-ratio: 1; background: var(--accent); border: 2px solid var(--ink); transition: background 400ms var(--ease-out), border-color 400ms var(--ease-out); }
 .ge-boxes span[data-open] { background: transparent; border-color: var(--border-vis); }
 .ge-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
-.ge-feed li { display: grid; grid-template-columns: 16px auto auto 1fr auto; align-items: center; gap: 10px; font: 400 14px/1.3 var(--f-mono-stack); white-space: nowrap; }
+.ge-feed li { display: grid; grid-template-columns: 16px auto 1fr auto; align-items: center; gap: 10px; font: 400 14px/1.3 var(--f-mono-stack); white-space: nowrap; }
 .ge-feed li:first-child { animation: ge-in 520ms var(--ease-land) both; }
 .ge-feed .icon { color: var(--accent-ink); }
 .ge-who { font-weight: 700; }
@@ -910,8 +910,7 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
   .ge-main { grid-template-areas: "box count" "copy copy"; }
   .ge-main > .gift-box { grid-area: box; } .ge-count { grid-area: count; } .ge-copy { grid-area: copy; }
   .ge-boxes { grid-template-columns: repeat(15, minmax(0, 1fr)); }
-  .ge-feed li { grid-template-columns: 16px minmax(0, 1fr) auto auto; }
-  .ge-feed li > span:nth-child(3) { display: none; }
+  .ge-feed li { grid-template-columns: 16px auto minmax(0, 1fr) auto; }
   .ge-who { overflow: hidden; text-overflow: ellipsis; }
 }
 
