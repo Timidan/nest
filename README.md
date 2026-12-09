@@ -9,7 +9,7 @@
 Get paid in USDC to a wallet you own on Base. A rule you sign once turns a share of every payment into Coinbase's stock tokens, swapped on Aerodrome and checked against Chainlink. Nest never holds your money.
 
 [![Base mainnet](https://img.shields.io/badge/Base-mainnet-0000FF?logo=coinbase&logoColor=white)](https://basescan.org/address/0xac124f448e135DC460ffa08aA8b3C68E7b093c55)
-[![Contracts](https://img.shields.io/badge/contracts-Solidity%2C%20source%20on%20Sourcify-363636?logo=solidity)](contracts/src)
+[![Contracts](https://img.shields.io/badge/contracts-verified%20on%20Basescan-363636?logo=solidity)](https://basescan.org/address/0xac124f448e135DC460ffa08aA8b3C68E7b093c55#code)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000?logo=nextdotjs)](src/app)
 [![Checks](https://img.shields.io/badge/checks-forge%2C%20unit%2C%20end%20to%20end%2C%20live%20state-2ea44f)](#evidence)
 [![License: MIT](https://img.shields.io/badge/license-MIT-000)](LICENSE)
@@ -31,7 +31,7 @@ Every number below is read from Base mainnet or from this repository. The transa
 | | |
 |---|---|
 | Live | [nest.timidan.xyz](https://nest.timidan.xyz), on Base mainnet since 8 Dec 2026. Desktop and a phone layout of its own |
-| Contracts | StockRouter, PrivatePool (with its PLONK verifier) and NestRebalancer, all on Base mainnet, source published on Sourcify |
+| Contracts | StockRouter, PrivatePool (with its PLONK verifier) and NestRebalancer, all on Base mainnet, source verified on Basescan and Sourcify |
 | Usage | 1 account, 3 payments, 3 buys, $0.19 invested. **All from the team's own wallet**: no outside user yet. The home page shows these numbers live, each buy with its transaction |
 | Private pay | One $0.75 payment through the pool: swept into three notes, each paid out with a zero-knowledge proof, then invested by the rule |
 | Built on | Base Account (passkeys), Coinbase spend permissions, Builder Codes (`bc_q71lm5s5`), Coinbase stock tokens, Aerodrome Slipstream, Chainlink stock feeds |
@@ -108,7 +108,6 @@ Deploying the router and allowlisting its 11 pools cost 0.0000269 ETH; the rebal
 - Any outside user. Every transaction above is the team's.
 - A sale by the rebalancer on mainnet (it is deployed and rehearsed against live state, not yet run).
 - A run from a real Bankr wallet, and the builder code showing as credited on Base's dashboard.
-- Basescan's own source verification (Sourcify has it).
 
 **Try it without a wallet.** On the home page, set a rule and press **Try it on Base**. One payment runs through Nest's contract on Base's live state (`eth_simulateV1`: the real Aerodrome pools, Coinbase stock tokens and Chainlink feeds at that block) and the page shows the tokens it buys, the price paid and the Chainlink price beside it. Nothing is sent or saved. Signed in, it starts from what your wallet already holds, so it shows where your next payment goes.
 
@@ -198,7 +197,7 @@ Coinbase's stock tokens are built into Base's node, so a local fork cannot run t
 | NestRebalancer against the deployed router on live state: a real smart wallet sells NVDAc and buys MSFTc with 99.5% of it; every misuse tried (a stranger, a repeat, a stock outside the mix, keeping cash, overspending, crossing a target, a stale or false price, a disallowed pool, after a turn-off) refused with its exact error | `node contracts/script/simulate-rebalancer.mjs` | pass (8 Dec) |
 | Telegram bot against a local stand-in of the Bot API: linking, each kind of message, `/balance`, `/status`, unlinking | `node contracts/script/telegram-e2e.mjs` | 15 checks pass |
 | The deployed pool and rebalancer equal this repository's build byte for byte | `node contracts/script/check-pool.mjs`, `check-rebalancer.mjs` | pass |
-| Every mainnet contract's source published | `bash contracts/script/verify-all.sh sourcify` | pass on Sourcify (8 Dec); Basescan pending |
+| Every mainnet contract's source published | `bash contracts/script/verify-all.sh sourcify`, `… etherscan` | all seven verified on Sourcify and Basescan (9 Dec) |
 | Rule and engine maths: split, weights, weekly limit, price bands, invest, rebalance and sale plans | `pnpm test` | 14 pass |
 | A rehearsal of any rule from the app on live state | the **Try it on Base** button (`POST /api/rehearse`) | pass |
 
