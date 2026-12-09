@@ -10,7 +10,7 @@ import { INDEXES } from "@/lib/indexes";
 
 export type Pulse = {
   prices: { ticker: string; name: string; price: number | null; ref: number | null; refAt: number | null }[];
-  proof: { accounts: number; payments: number; buys: number; invested: number };
+  proof: { accounts: number; payments: number; buys: number; invested: number; gifts?: number };
   recent?: { at: number; account: string; team: boolean; paid: number; tx: string; bought: { ticker: string; tokens: number }[] }[];
   router: string | null;
   us?: boolean; // the host says this visitor is in the US, where Nest is not offered
@@ -279,6 +279,7 @@ export function Usage({ pulse }: { pulse: Pulse }) {
           <div key={label}><span className="t-label">{label}</span><span className="t-stat"><Money value={value} currency={money} digits={money ? 2 : 0} /></span></div>
         ))}
       </div>
+      {!!pulse.proof.gifts && <p className="t-meta">{pulse.proof.gifts} of these payments {pulse.proof.gifts === 1 ? "was a Nest sign-up gift" : "were Nest sign-up gifts"}.</p>}
       {recent.length > 0 && (
         <div className="buys-table" style={{ overflowX: "auto" }}>
           <table className="table">

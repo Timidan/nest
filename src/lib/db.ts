@@ -146,6 +146,15 @@ CREATE TABLE telegram_links (code TEXT PRIMARY KEY, account TEXT NOT NULL, expir
 CREATE TABLE telegram_chats (account TEXT PRIMARY KEY, chat_id TEXT NOT NULL, linked_at INTEGER NOT NULL);
 CREATE TABLE telegram_sent (key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
 `,
+  `
+-- Gift boxes: a fixed, shuffled set of USDC amounts made before the first claim (src/lib/gift.ts boxes), handed out in
+-- order, one per claim. codes: one-time claim codes the team hands out. accounts: who has claimed, kept apart from the
+-- boxes so a private gift's link (to_address is then a pay box) is not stored next to its wallet.
+CREATE TABLE gift_boxes (n INTEGER PRIMARY KEY, amount INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'sealed', to_address TEXT, private INTEGER NOT NULL DEFAULT 0,
+  code TEXT, raw_tx TEXT, tx_hash TEXT, attempts INTEGER NOT NULL DEFAULT 0, claimed_at INTEGER, updated_at INTEGER);
+CREATE TABLE gift_codes (code TEXT PRIMARY KEY, created_at INTEGER NOT NULL, used_at INTEGER);
+CREATE TABLE gift_accounts (account TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);
+`,
 ];
 
 let db: DatabaseSync | undefined;

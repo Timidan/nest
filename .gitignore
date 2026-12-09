@@ -30,3 +30,4 @@ contracts/zk/build/
 payout.env
 telegram.env
 contracts/verify-input/
+gift.env

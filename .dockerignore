@@ -18,3 +18,4 @@ operator.env
 compose.yaml
 payout.env
 telegram.env
+gift.env

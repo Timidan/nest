@@ -70,6 +70,22 @@ services:
     networks: [public_proxy]
     mem_limit: 256m
     command: ["node", "src/lib/telegram.ts"]
+  # Sends gift boxes (src/lib/gift.ts): its own small wallet's key, GIFT_KEY, in gift.env, read by this service only.
+  # Without gift.env it is a dry run.
+  gift:
+    image: nest-web
+    container_name: nest-gift
+    restart: unless-stopped
+    env_file:
+      - .env
+      - path: gift.env
+        required: false
+    depends_on: [web]
+    volumes:
+      - ./data:/app/data
+    networks: [public_proxy]
+    mem_limit: 192m
+    command: ["node", "src/lib/gift.ts"]
 networks:
   public_proxy:
     external: true

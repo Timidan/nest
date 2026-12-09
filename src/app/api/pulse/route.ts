@@ -61,6 +61,7 @@ export async function GET(req: Request) {
   const proof = {
     // Everything through Nest's router, the team's own wallets included (builder, 8 Dec); the latest-buys table still marks team rows.
     accounts: n("SELECT COUNT(*) AS n FROM accounts"),
+    gifts: n("SELECT COUNT(*) AS n FROM gift_boxes WHERE status = 'sent'"), // payments that were Nest's sign-up gifts, said apart
     payments: n("SELECT COUNT(*) AS n FROM deposits"),
     buys: n("SELECT COUNT(*) AS n FROM investments WHERE status = 'confirmed'"),
     invested: n("SELECT COALESCE(SUM(usdc_in), 0) AS n FROM investments WHERE status = 'confirmed'") / 1e6,
