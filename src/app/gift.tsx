@@ -14,7 +14,7 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const OPENED = "nest.gift-opened"; // one gift per browser too
 // After opening a box: a reply to the announcement on X, and the poster (/api/poster) to attach or pass on.
 const ANNOUNCEMENT = "2130664119514603706";
-const SHARE_TEXT = "just opened a nest gift box: usdc on base mainnet, and my rule turned a share of it into stock tokens.\n\nstill boxes left. make a nest wallet, set a rule, open yours: nest.timidan.xyz";
+const SHARE_TEXT = "just claimed usdc from a nest gift box on base mainnet, and my rule turned it into stock tokens straight away.\n\nthere are still boxes left. make a nest wallet, set your rule, open yours: nest.timidan.xyz";
 const shareUrl = `https://x.com/intent/post?in_reply_to=${ANNOUNCEMENT}&text=${encodeURIComponent(SHARE_TEXT)}`;
 
 /** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
@@ -165,7 +165,7 @@ export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn,
           {amount !== null && <>
             <div className="gift-share">
               <a className="btn btn-primary" href={shareUrl} target="_blank" rel="noopener noreferrer"><XLogo className="icon" size={18} weight="bold" aria-hidden />Post on X</a>
-              <a className="btn btn-secondary" href="/api/poster" download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
+              <a className="btn btn-secondary" href={`/api/poster?account=${account}`} download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
             </div>
             <p className="t-meta">Help someone else open a box: post it, or send them the poster.</p>
             <button className="btn btn-quiet" onClick={() => close(false)}>Done</button>
