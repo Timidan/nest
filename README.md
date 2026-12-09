@@ -234,6 +234,7 @@ Going live is in [DEPLOY.md](DEPLOY.md), in order: rehearse, deploy the router w
 - Not available to US persons. Sign-up needs your statement that you are not one, and visitors from the US are refused.
 - Stock tokens are issued by Coinbase and follow the share price. Holding them through Nest gives no shareholder rights. Nest is independent of Coinbase, Base and the companies whose stock the tokens follow.
 - Nest is unaudited hackathon software. The default weekly limit is $20 for that reason.
+- Private pay links prove withdrawals with PLONK on the BN254 curve, the only pairing curve with an EVM verifier ready to use. On 6 December 2026 the Ethereum Foundation advised that BN254 should now be treated as insecure. Someone able to break it could forge a withdrawal proof and take USDC that is waiting in the pool. The pool's fixed `ceiling` caps that at $500, and the pauser can stop new sweeps while withdrawals stay open. The fix is to move the circuit and verifier to BLS12-381, which needs a new circuit, Poseidon constants for that field and a new verifier contract. That is not done.
 - This is not investment advice. You choose the stocks and the split.
 
 ## Hackathon
