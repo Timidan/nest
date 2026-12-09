@@ -8,7 +8,7 @@ import { boxKeyFrom, openPayload } from "./sealed.ts";
 import { createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
-import { erc20Abi, POOL, publicClient, RPC, USDC } from "./chain.ts";
+import { builderSuffix, erc20Abi, POOL, publicClient, RPC, USDC } from "./chain.ts";
 import { getDb } from "./db.ts";
 import { boxAddress, boxHashOf, FIELD, nullifierOf, poolAbi, treeOf } from "./privatepay.ts";
 import { proveNote } from "./prove.ts";
@@ -105,7 +105,7 @@ function dueAt(prompt: boolean, now: number) {
 /** Sends one transaction and waits for it. A payout's hash is never logged: on chain it names the wallet. */
 async function send(what: string, call: Parameters<NonNullable<typeof wallet>["writeContract"]>[0], logHash = true) {
   if (!wallet) { log(`[dry run] would ${what}`); return undefined; }
-  const hash = await wallet.writeContract(call);
+  const hash = await wallet.writeContract({ ...call, dataSuffix: builderSuffix() } as typeof call); // Nest's builder code, like every transaction it sends
   const r = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
   log(`${what}: ${r.status}${logHash ? ` ${hash}` : ""}`);
   return r.status === "success" ? hash : undefined;

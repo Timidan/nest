@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { createPublicClient, createWalletClient, http, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
-import { erc20Abi, USDC } from "./chain.ts";
+import { builderSuffix, erc20Abi, USDC } from "./chain.ts";
 import { boxHashOf, nullifierOf, poolAbi, treeOf } from "./privatepay.ts";
 import { proveNote } from "./prove.ts";
 
@@ -54,7 +54,7 @@ async function payNotes() {
     try {
       const p = await proveNote(process.env.ZK_DIR ?? "contracts/zk/build/withdraw", { root: tree.root, wallet: file.wallet, salt, index: n.index, amount: n.amount, path: tree.pathOf(n.index) });
       if (!wallet) { unpaid++; console.log(`note ${n.index}: $${n.amount / 1e6} can be paid to ${file.wallet} (set RECOVER_KEY to send)`); continue; }
-      const hash = await wallet.writeContract({ address: file.pool, abi: poolAbi, functionName: "withdraw", args: [p.proof as never, tree.root, p.nullifierHash, file.wallet, BigInt(n.amount)] });
+      const hash = await wallet.writeContract({ address: file.pool, abi: poolAbi, functionName: "withdraw", args: [p.proof as never, tree.root, p.nullifierHash, file.wallet, BigInt(n.amount)], dataSuffix: builderSuffix() });
       await client.waitForTransactionReceipt({ hash });
       if (await isSpent(n.index)) { paid++; console.log(`note ${n.index}: $${n.amount / 1e6} paid to ${file.wallet}`); }
       else { unpaid++; console.log(`note ${n.index}: not paid yet; run again`); }
@@ -76,7 +76,7 @@ async function sweep() {
   if (!wallet) { console.log(`$${Number(waiting) / 1e6} is waiting in the box (set RECOVER_KEY to sweep it)`); return false; }
   try {
     const { request } = await client.simulateContract({ account: wallet.account, address: file.pool, abi: poolAbi, functionName: "sweep", args: [boxHash] });
-    const r = await client.waitForTransactionReceipt({ hash: await wallet.writeContract(request) });
+    const r = await client.waitForTransactionReceipt({ hash: await wallet.writeContract({ ...request, dataSuffix: builderSuffix() }) });
     if (r.status !== "success") return false;
     console.log(`swept $${Number(waiting - (await client.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [file.box] }))) / 1e6} from the box`);
     return true;
