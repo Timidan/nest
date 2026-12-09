@@ -189,6 +189,45 @@ export function Balance({ usdc, inStocks, week, loading, rule, onEditRule, onSen
   );
 }
 
+/**
+ * Stocks against keeping the same money as USDC: what the stock bought so far cost, what it is worth now at the pools'
+ * prices, and the difference, in total and per stock. Only stock Nest bought counts (its cost is known).
+ */
+export function PnlCard({ rows }: { rows: Holding[] }) {
+  const bought = rows.filter((h) => h.paid && h.now !== undefined);
+  if (!bought.length) return null;
+  const paid = bought.reduce((s, h) => s + h.paid!, 0), now = bought.reduce((s, h) => s + h.now!, 0), diff = now - paid;
+  const up = diff >= 0, pct = paid ? (diff / paid) * 100 : 0;
+  const money = (n: number) => { const a = Math.abs(n); return `${n < 0 ? "−" : "+"}$${a < 0.01 && a > 0 ? a.toFixed(4) : a.toFixed(2)}`; };
+  const max = Math.max(paid, now);
+  return (
+    <section className="pnl" data-up={up || undefined} aria-label="Stocks against keeping it in USDC">
+      <div className="pnl-head">
+        <span className="t-label">{up ? "You’re up" : "You’re down"}, against keeping it in USDC</span>
+        <span className="pnl-total">{money(diff)}</span>
+        <span className="pnl-pct t-data">{`${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(2)}%`}</span>
+      </div>
+      <div className="pnl-bars">
+        <div><span className="t-meta">Kept as USDC</span><span className="pnl-bar kept" style={{ width: `${(paid / max) * 100}%` }} /><span className="t-data">{usd(paid)}</span></div>
+        <div><span className="t-meta">In stocks now</span><span className="pnl-bar now" style={{ width: `${(now / max) * 100}%` }} /><span className="t-data">{usd(now)}</span></div>
+      </div>
+      <ul className="pnl-rows">
+        {bought.map((h) => {
+          const d = h.now! - h.paid!, p = (d / h.paid!) * 100;
+          return (
+            <li key={h.ticker} data-up={d >= 0 || undefined}>
+              <TokenIcon ticker={h.ticker} size={22} />
+              <span>{shortName(h.ticker)}</span>
+              <span className="t-data">{money(d)}</span>
+              <span className="t-data pnl-p">{`${p >= 0 ? "+" : "−"}${Math.abs(p).toFixed(2)}%`}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 /** Stock picks as logos. The name and price sit in a tooltip; a check marks each pick. Where there is no hover (phones), the ticker shows under each logo. */
 export function StockPicks({ picked, onToggle, prices }: { picked: string[]; onToggle: (t: string) => void; prices?: Prices }) {
   return (

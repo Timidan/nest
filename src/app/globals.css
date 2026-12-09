@@ -860,6 +860,27 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 }
 @media (max-width: 360px) { .balance-lines .rule-of { display: none; } } /* "Your rule [logos] 25%" on the narrowest phones */
 
+/* ---- stocks against keeping it in USDC ---- */
+.pnl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 32px; align-items: center; padding: 20px; border: 1px solid var(--border); background: var(--bg); }
+.pnl-head { display: grid; gap: 4px; }
+.pnl-total { font: var(--fig-weight) 44px/1.05 var(--f-fig-stack); letter-spacing: var(--fig-track); font-variant-numeric: tabular-nums; color: var(--error); }
+.pnl[data-up] .pnl-total { color: var(--success); }
+.pnl-pct { color: var(--error); }
+.pnl[data-up] .pnl-pct { color: var(--success); }
+.pnl-bars { display: grid; gap: 12px; }
+.pnl-bars > div { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 12px; white-space: nowrap; }
+.pnl-bar { display: block; height: 14px; transform-origin: left; animation: pnl-grow 700ms var(--ease-land) both; }
+.pnl-bar.kept { background: var(--kept); }
+.pnl-bar.now { background: var(--accent); }
+@keyframes pnl-grow { from { transform: scaleX(0); } }
+.pnl-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.pnl-rows li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 7ch; align-items: center; gap: 10px; white-space: nowrap; }
+.pnl-rows li > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.pnl-rows li .t-data { text-align: end; color: var(--error); }
+.pnl-rows li[data-up] .t-data { color: var(--success); }
+@media (max-width: 900px) { .pnl { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .pnl { border-radius: var(--r-card); padding: 16px; } .pnl-head { justify-items: center; text-align: center; } }
+
 /* ---- gift boxes ---- */
 .gift-box rect, .gift-box path { fill: var(--bg); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
 .gift-box .gift-ribbon, .gift-box .gift-bow { fill: var(--accent); stroke: var(--ink); }

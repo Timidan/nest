@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, CaretRight, ChartLineUp, CircleNotch, Gift, House, LinkSimple, Receipt, SignOut, Wallet } from "@phosphor-icons/react";
-import { Activity, Balance, BankrCard, Holdings, RulePanel, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
+import { Activity, Balance, BankrCard, Holdings, PnlCard, RulePanel, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
 import { AnimatedLockup, ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
 import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Pulse } from "./landing";
@@ -341,6 +341,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
               onReceive={() => document.getElementById("add")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })} />
             <Summary usdc={view?.usdc ?? 0} inStocks={(view?.holdings ?? []).reduce((s, h) => s + (h.now ?? 0), 0)} week={view?.week ?? null} loading={!view}
               rule={on ? view!.rule : null} onEditRule={() => setRuleOpen(true)} onSend={() => setSendOpen(true)} />
+            {view && <PnlCard rows={view.holdings} />}
           </div>
           {view && <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} account={account as `0x${string}`} usdc={view.usdc} stocks={view.holdings}
             sendTx={async (tx) => (await provider()).request({ method: "eth_sendTransaction", params: [tx] })} onSent={() => load(account!)} />}
