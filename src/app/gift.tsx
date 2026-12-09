@@ -14,9 +14,15 @@ const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-
 const OPENED = "nest.gift-opened"; // one gift per browser too
 // After opening a box: a quote of the announcement on X, and the poster (/api/poster) to attach or pass on.
 const ANNOUNCEMENT = "2130664119514603706";
-const SHARE_TEXT = "just claimed usdc from a nest gift box on base mainnet, and my rule turned it into stock tokens straight away.\n\nthere are still boxes left. make a nest wallet, set your rule, open yours: nest.timidan.xyz";
 // A quote of the announcement: X shows a post's link at the end of the text as the quoted post.
-const shareUrl = `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(`https://x.com/Timidan_x/status/${ANNOUNCEMENT}`)}`;
+const QUOTED = `https://x.com/Timidan_x/status/${ANNOUNCEMENT}`;
+const NAMES: Record<string, string> = { NVDA: "nvidia", ANT: "anthropic", MSFT: "microsoft", GOOGL: "alphabet", AAPL: "apple", AMZN: "amazon", META: "meta", TSLA: "tesla", SPCX: "spacex", SNDK: "sandisk", MSTR: "strategy" };
+/** The post: what this person claimed and how much of it their rule put into which stocks. */
+function shareText(amount: number, invest: number, picks: string[]) {
+  const names = picks.map((t) => NAMES[t] ?? t.toLowerCase()), list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+  return `just claimed ${amount.toFixed(2)} usdc from a nest gift box on base mainnet, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\nthere are still boxes left. make a nest wallet, set your rule, open yours: nest.timidan.xyz`;
+}
+const intent = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(QUOTED)}`;
 
 /** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
 export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
@@ -68,6 +74,7 @@ function Reels({ amount }: { amount: number | null }) {
 
 type Link = { label: string; box: string };
 type Props = {
+  invest: number; picks: string[]; // the rule's invest share (%) and stocks, for the post and the poster
   open: boolean; onClose: () => void; account: string; ruleOn: boolean;
   telegram: { linked: boolean } | null; // null while Nest's bot is not running
   privateOn: boolean; // private links work right now
@@ -75,12 +82,12 @@ type Props = {
 };
 
 /** The claim, step by step, then the box opening in the same window. */
-export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn, onSetRule, onConnectTelegram, onRefresh, onClaimed }: Props) {
+export function GiftModal({ open, onClose, account, invest, picks, ruleOn, telegram, privateOn, onSetRule, onConnectTelegram, onRefresh, onClaimed }: Props) {
   const links: Link[] = open && privateOn ? JSON.parse(localStorage.getItem(`nest.private-links.${account}`) ?? "[]") : [];
   const [via, setVia] = useState<"wallet" | string>("wallet"); // the wallet, or a private link's box
   const [tgUrl, setTgUrl] = useState<string | null>(null), [tgBusy, setTgBusy] = useState(false);
   const [phase, setPhase] = useState<"steps" | "drawing" | "open">("steps");
-  const [amount, setAmount] = useState<number | null>(null), [lid, setLid] = useState(false);
+  const [amount, setAmount] = useState<number | null>(null), [lid, setLid] = useState(false), [boxN, setBoxN] = useState(0);
   const [landed, setLanded] = useState(false), [tx, setTx] = useState<string | null>(null);
   const [error, setError] = useState("");
   const poll = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
@@ -106,12 +113,27 @@ export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn,
     if (!res.ok || body.amount === undefined) { setError(body.error ?? "Unable to open the gift right now. Try again."); setPhase("steps"); return; }
     await new Promise((r) => setTimeout(r, reduced() ? 0 : Math.max(0, 1200 - (Date.now() - started)))); // the draw should feel like one
     localStorage.setItem(OPENED, "1");
-    setAmount(body.amount); setPhase("open");
+    setAmount(body.amount); setBoxN(body.n ?? 0); setPhase("open");
     setTimeout(() => setLid(true), reduced() ? 0 : 2000);
     poll.current = setInterval(async () => {
       const s = (await (await fetch(`/api/gift?n=${body.n}`)).json().catch(() => null)) as { sent: boolean; tx: string | null } | null;
       if (s?.sent) { clearInterval(poll.current); setLanded(true); setTx(s.tx); }
     }, 3000);
+  };
+  const posterUrl = `/api/poster?account=${account}${boxN ? `&n=${boxN}` : ""}`;
+  // Phones: the share sheet carries the poster itself into the X app, with the text and the quoted announcement.
+  // Elsewhere (or if the sheet is refused) the link opens X's composer with the text; the poster is saved separately.
+  const share = async (e: React.MouseEvent, amt: number) => {
+    if (typeof navigator.canShare !== "function") return;
+    e.preventDefault();
+    const text = `${shareText(amt, invest, picks)}\n\n${QUOTED}`;
+    try {
+      const file = new File([await (await fetch(posterUrl)).blob()], "nest-gift-box.png", { type: "image/png" });
+      if (!navigator.canShare({ files: [file] })) throw new Error();
+      await navigator.share({ files: [file], text });
+    } catch (err) {
+      if ((err as Error).name !== "AbortError") window.open(intent(shareText(amt, invest, picks)), "_blank", "noopener");
+    }
   };
   const close = (o: boolean) => { if (o) return; clearInterval(poll.current); onClose(); if (phase === "open") { onClaimed(); setPhase("steps"); } };
 
@@ -165,8 +187,8 @@ export function GiftModal({ open, onClose, account, ruleOn, telegram, privateOn,
           {tx && <a className="link" href={`${BASESCAN}/tx/${tx}`} target="_blank" rel="noopener noreferrer">View on Basescan <ArrowSquareOut className="icon" size={14} aria-hidden /><span className="sr-only">(opens in a new tab)</span></a>}
           {amount !== null && <>
             <div className="gift-share">
-              <a className="btn btn-primary" href={shareUrl} target="_blank" rel="noopener noreferrer"><XLogo className="icon" size={18} weight="bold" aria-hidden />Post on X</a>
-              <a className="btn btn-secondary" href={`/api/poster?account=${account}`} download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
+              <a className="btn btn-primary" href={intent(shareText(amount, invest, picks))} target="_blank" rel="noopener noreferrer" onClick={(e) => share(e, amount)}><XLogo className="icon" size={18} weight="bold" aria-hidden />Post on X</a>
+              <a className="btn btn-secondary" href={posterUrl} download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
             </div>
             <p className="t-meta">Help someone else open a box: post it, or send them the poster.</p>
             <button className="btn btn-quiet" onClick={() => close(false)}>Done</button>

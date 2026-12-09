@@ -24,13 +24,16 @@ const Box = ({ size, opened }: { size: number; opened?: boolean }) => (
 
 export async function GET(req: Request) {
   const db = getDb();
-  const a = new URL(req.url).searchParams.get("account")?.toLowerCase();
+  const q = new URL(req.url).searchParams, a = q.get("account")?.toLowerCase();
   const rule = a && isAddress(a) ? (db.prepare("SELECT keep_bps, stocks, weights FROM rules WHERE account = ?").get(a) as { keep_bps: number; stocks: string; weights: string | null } | undefined) : undefined;
   const picks = rule ? (JSON.parse(rule.stocks) as string[]).slice(0, 4) : ["NVDA", "ANT"];
   const w = JSON.parse(rule?.weights ?? "{}") as Record<string, number>, total = picks.reduce((t, x) => t + (w[x] ?? WEIGHT_DEFAULT), 0);
   const invest = rule ? 100 - rule.keep_bps / 100 : 25;
   const boxes = db.prepare("SELECT status FROM gift_boxes ORDER BY n").all() as { status: string }[];
   const left = boxes.filter((b) => b.status === "sealed").length;
+  // The opener's own box (?n=), once it is open: what they claimed.
+  const claimed = (db.prepare("SELECT amount FROM gift_boxes WHERE n = ? AND status != 'sealed'").get(Number(q.get("n") ?? 0)) as { amount: number } | undefined)?.amount;
+  const got = claimed ? claimed / 1e6 : null;
   const [usdc, telegram, ...logos] = await Promise.all([png("USDC"), png("TELEGRAM"), ...picks.map(png)]);
   const font = (n: number) => readFile(join(process.cwd(), "src/app/api/poster/fonts", `SchibstedGrotesk-${n}.ttf`));
   const [regular, bold] = await Promise.all([font(500), font(800)]);
@@ -79,9 +82,12 @@ export async function GET(req: Request) {
           </svg>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
-            <img src={usdc} width={92} height={92} alt="" style={{ borderRadius: 46 }} />
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+              <img src={usdc} width={92} height={92} alt="" style={{ borderRadius: 46 }} />
+              <div style={{ fontSize: 26, fontWeight: 800 }}>{got ? `$${got.toFixed(2)}` : "USDC"}</div>
+            </div>
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <div style={{ fontSize: 40, fontWeight: 800, color: OLIVE }}>{`${invest}%`}</div>
+              <div style={{ fontSize: 40, fontWeight: 800, color: OLIVE }}>{got ? `$${((got * invest) / 100).toFixed(2)}` : `${invest}%`}</div>
               <svg width="96" height="30" viewBox="0 0 96 30"><path d="M4 15 H82 M68 4 L86 15 L68 26" fill="none" stroke={OLIVE} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </div>
             {logos.map((src, i) => (

@@ -407,7 +407,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
               {view!.telegram && <TelegramCard linked={view!.telegram.linked} onConnect={() => telegram("connect")} onDisconnect={async () => { await telegram("disconnect"); }} />}
             </div></div>
           )}
-          <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} account={account} ruleOn={on} telegram={view?.telegram ? { linked: view.telegram.linked } : null}
+          <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} account={account} invest={view?.rule ? 100 - view.rule.keep : 0} picks={view?.rule?.picked ?? []} ruleOn={on} telegram={view?.telegram ? { linked: view.telegram.linked } : null}
             privateOn={on && privateLinksOn && !!pulse?.privatePay} onSetRule={() => setRuleOpen(true)} onConnectTelegram={() => telegram("connect")}
             onRefresh={refresh} onClaimed={() => { setGift((g) => (g ? { ...g, claimed: true } : g)); load(account); }} />
           <nav className="tabbar" aria-label="Sections" style={{ "--t": TABS.findIndex((x) => x[0] === tab) } as React.CSSProperties}>
