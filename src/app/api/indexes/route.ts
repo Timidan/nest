@@ -19,7 +19,8 @@ async function compute(): Promise<Answer> {
     const rs = series.map((x) => { const p0 = x!.find((p) => p[0] >= start)!; return x!.at(-1)![1] / p0[1] - 1; });
     return { id: i.id, r: rs.reduce((a, b) => a + b, 0) / rs.length, days: Math.round((Math.min(...series.map((x) => x!.at(-1)![0])) - start) / 86_400_000) };
   });
-  return (last = { at: Date.now(), rows });
+  // A missing history (GeckoTerminal refused a burst) is tried again after a minute, not ten.
+  return (last = { at: rows.some((r) => r.r === null) ? Date.now() - 540_000 : Date.now(), rows });
 }
 
 export async function GET() {

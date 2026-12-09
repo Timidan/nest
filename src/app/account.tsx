@@ -321,13 +321,15 @@ export function SplitFlow({ keep: rule, picked, weights, limit, spent = 0, held 
           <span className="t-label invested">Invested</span>
           <span className="flow-amount invested with-token"><TokenIcon ticker="USDC" size={24} /><Money value={invested} /></span>
           {why && <span className="t-meta flow-why">{why}</span>}
-          {shown.map((l) => (
-            <span className="flow-row" key={l.ticker}>
-              <TokenIcon ticker={l.ticker} size={18} />
-              <span className="t-meta">{usd(l.usdcIn / 1e6)}</span>
-            </span>
-          ))}
-          {plan.legs.length > shown.length && <span className="t-meta">and {plan.legs.length - shown.length} more</span>}
+          {shown.length > 0 && <span className="flow-legs">
+            {shown.map((l) => (
+              <span className="flow-row" key={l.ticker}>
+                <TokenIcon ticker={l.ticker} size={18} />
+                <span className="t-meta">{usd(l.usdcIn / 1e6)}</span>
+              </span>
+            ))}
+            {plan.legs.length > shown.length && <span className="t-meta">+{plan.legs.length - shown.length} more</span>}
+          </span>}
         </div>
       </div>
     </div>
@@ -452,25 +454,26 @@ export function RulePanel(props: {
       </div>
 
       <div className="rule-row">
-        <span className="t-label">Invest in</span>
+        <div className="mix-head">
+          <span className="t-label">Invest in</span>
+          {picked.length > 1 && !mixShown && <button className="link-btn" aria-expanded={false} onClick={() => setMixShown(true)}>{picked.every((t) => w(t) === WEIGHT_DEFAULT) ? "Equal weights · Customise" : "Custom weights · Edit"}</button>}
+        </div>
         <div className="row baskets" role="group" aria-label="Baskets">
           {BASKETS.map(([name, list]) => (
             <button key={name} className="chip" aria-pressed={picked.join() === list.join()} onClick={() => pickBasket(name, list)}>{name}</button>
           ))}
         </div>
         <StockPicks picked={picked} prices={prices} onToggle={(t) => { setSaid(`${nameOf(t)} ${picked.includes(t) ? "removed" : "added"}`); setPicked((p) => (p.includes(t) ? p.filter((x) => x !== t) : [...p, t])); }} />
-        <p className="t-body-sm said" aria-live="polite">{picked.length ? said : "Pick at least one stock."}</p>
+        <p className="t-body-sm said" aria-live="polite" data-empty={picked.length && !said ? true : undefined}>{picked.length ? said : "Pick at least one stock."}</p>
       </div>
 
-      {picked.length > 1 && (
+      {picked.length > 1 && mixShown && (
         <div className="rule-row">
           <div className="mix-head">
             <span className="t-label">Mix</span>
-            <button className="link-btn" aria-expanded={mixShown} onClick={() => setMixShown((v) => !v)}>
-              {mixShown ? "Hide" : picked.every((t) => w(t) === WEIGHT_DEFAULT) ? "Equal weights · Customise" : "Custom weights · Edit"}
-            </button>
+            <button className="link-btn" aria-expanded onClick={() => setMixShown(false)}>Hide</button>
           </div>
-          {mixShown && <>
+          <>
           <ul className="weights" aria-label="Mix of the invested share">
             {picked.map((t) => (
               <li key={t}>
@@ -486,7 +489,7 @@ export function RulePanel(props: {
           <button className="link-btn" onClick={() => copy(`${location.origin}/?basket=${mix(picked)}`, "Basket link")}>
             <LinkSimple className="icon" size={16} aria-hidden />Copy a link to this mix
           </button>
-          </>}
+          </>
         </div>
       )}
 

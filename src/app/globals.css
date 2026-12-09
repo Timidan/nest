@@ -236,7 +236,8 @@ input {
 .split-legend { display: flex; justify-content: space-between; margin-bottom: -8px; }
 .state[data-on] { color: var(--success); }
 .rule-row { display: grid; gap: 10px; }
-.said { min-height: 20px; } /* holds its line so the panel does not jump when a name appears */
+.said { margin: 0; }
+.said[data-empty] { display: none; } /* shown when there is something to say: what a tap added or removed */
 .weights { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .weights li { display: grid; grid-template-columns: 22px 1fr 3.5ch; align-items: center; gap: 12px; min-height: 36px; }
 .weights input { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: transparent; cursor: ew-resize; }
@@ -363,7 +364,7 @@ a.btn:not(.btn-primary) { color: var(--ink); } /* a primary button keeps its lig
 .pay-card { background: var(--bg); border: 1px solid var(--border-vis); padding: 24px; }
 .pay-qr { display: block; width: min(240px, 100%); margin: 4px auto; padding: 12px; background: #fff; color: #111; border: 1px solid var(--border); border-radius: var(--radius); } /* dark on white whatever the theme: scanners need it */
 .pay-address { display: grid; gap: 10px; }
-.pay-address code { font: 400 15px/1.5 var(--f-mono-stack); overflow-wrap: anywhere; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.pay-address code { font: 400 15px/1.5 var(--f-mono-stack); overflow-wrap: anywhere; text-wrap: balance; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .terms { max-width: 720px; }
 .terms .panel p { max-width: 35rem; margin: 0; text-wrap: pretty; } /* about 70 characters a line in this face */
 .pay-amount { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 14px; border: 1px solid var(--border-vis); border-radius: var(--radius); background: var(--surface); }
@@ -520,7 +521,8 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .flow-amount { font: var(--fig-weight) clamp(18px, 4.6vw, 24px)/1.1 var(--f-fig-stack); letter-spacing: var(--fig-track); font-variant-numeric: tabular-nums; }
 .flow-row { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .flow-row .t-meta { font-size: 13px; }
-.rule-panel { gap: 18px; }
+.flow-legs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+.rule-panel { gap: 14px; }
 /* Follow filled the rule: the card's edge and the new picks say so once (two names so each tap replays it). */
 .hero-card:has(.rule-panel[data-flash="1"]) { animation: took-a 1400ms var(--ease-out); }
 .hero-card:has(.rule-panel[data-flash="0"]) { animation: took-b 1400ms var(--ease-out); }
@@ -750,13 +752,15 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
   .icon-btn { width: 44px; height: 44px; }
   .chip, .track button, .track-other { min-height: 44px; }
   .split, .weights input { height: 44px; }
-  .site-foot-links a { padding: 10px 0; }
+  .site-foot-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  .link-btn { min-height: 44px; }
+  .ledger-head .link, .section-head .link { display: inline-flex; align-items: center; min-height: 44px; }
   .pay-address code { font-size: 13px; }
   .btn-quiet { min-height: 40px; }
   .row > .btn, .row > .chip.address { flex: 1 1 auto; justify-content: center; }
   .chip { border-radius: 10px; }
   .track { width: 100%; border-radius: var(--r-ctl); } /* still wraps when its options cannot fit */
-  .track button, .track-other { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; border-radius: calc(var(--r-ctl) - 3px); }
+  .track button, .track-other { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border-radius: calc(var(--r-ctl) - 3px); }
   .field input, .pay-amount, .notice, .pay-address code { border-radius: var(--r-ctl); }
   .sheet { border-radius: 20px 20px 0 0; }
   /* the review step is a sheet from the bottom, its buttons full width with the main one nearest the thumb */
@@ -922,7 +926,8 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 @media (max-width: 640px) { .pnl { border-radius: var(--r-card); padding: 16px; } .pnl-head { justify-items: center; text-align: center; } }
 
 /* ---- the gift event on the landing page ---- */
-.landing > .ge-wrap { width: 100%; max-width: 1200px; min-height: 60px; margin: 0 auto calc(-1 * clamp(40px, 7vw, 88px)); padding: 16px 20px 0; }
+.landing > .ge-wrap { width: 100%; max-width: 1200px; min-height: 60px; margin: 0 auto calc(16px - clamp(56px, 9vw, 112px)); padding: 16px 20px 0; }
+.landing > .ge-wrap + .hero { padding-top: clamp(20px, 3vw, 32px); } /* the strip already spaces the top */
 .gift-strip { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; }
 .gift-strip > .icon { color: var(--accent-ink); flex: none; }
 .gift-strip > span:nth-child(2) { flex: 1; min-width: 0; }
