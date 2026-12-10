@@ -35,6 +35,19 @@ const provider = async (): Promise<Provider> => {
   return (sdkProvider = createBaseAccountSDK({ appName: "Nest", appChainIds: [8453] }).getProvider() as Provider);
 };
 const spendPermissions = () => import("@base-org/account/spend-permission/browser");
+// In-app browsers (X, Telegram, Instagram, Facebook…) cannot open Base Account's passkey window, so a wallet cannot
+// connect there. Nest says so and opens the same page in the phone's own browser instead.
+const inApp = () => {
+  const ua = navigator.userAgent;
+  if (/CoinbaseWallet|CoinbaseBrowser|BaseApp|\bBase\//i.test(ua) || "ethereum" in window) return false; // a wallet's own browser connects fine
+  return /\bwv\b|Twitter|FBA[NV]|Instagram|Telegram|Line\/|LinkedInApp|TikTok|musical_ly/i.test(ua);
+};
+const openOutside = () => {
+  const ua = navigator.userAgent, page = `${location.host}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`;
+  location.href = /Android/i.test(ua) ? `intent://${page}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(`https://${page}`)};end`
+    : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
+};
+class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
 const fetchView = async (a: string): Promise<View> => (await fetch(`/api/account?address=${a}`)).json();
 
 // Phones: the signed-in app is three tabs behind a bar at the bottom; wider screens show every section at once.
@@ -48,6 +61,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const [sample, setSample] = useState<View | null>(null);
   const [pulse, setPulse] = useState<Pulse | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [outside, setOutside] = useState(false); // the "open in your browser" sheet
+  const [embedded, setEmbedded] = useState(false); // this page is inside another app's browser
+  useEffect(() => setEmbedded(inApp()), []);
   const [loadFailed, setLoadFailed] = useState(false);
   const seen = useRef<Map<string, string> | null>(null); // each payment's state at the last poll, to say what changed
   const [ruleOpen, setRuleOpen] = useState(false); // signed in, the rule is edited in a sheet opened from the top band
@@ -126,13 +142,18 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const prices: Prices = useMemo(() => Object.fromEntries((pulse?.prices ?? []).filter((p) => p.price).map((p) => [p.ticker, p.price!])), [pulse]);
 
   const signIn = async () => {
-    const [a] = (await (await provider()).request({ method: "eth_requestAccounts" })) as string[];
+    if (inApp()) { setOutside(true); throw new Elsewhere("Open Nest in your browser to connect your wallet."); }
+    const [a] = await ((await provider()).request({ method: "eth_requestAccounts" }) as Promise<string[]>).catch((e) => {
+      // Some in-app browsers are not recognisable from their name: a blocked window or missing passkeys says it.
+      if (/popup|blocked|webauthn|passkey|not supported|notallowed/i.test(e instanceof Error ? e.message : String(e))) setOutside(true);
+      throw e;
+    });
     localStorage.setItem("nest.account", a.toLowerCase());
     setAccount(a.toLowerCase());
   };
   const headerSignIn = async () => {
     setSigningIn(true);
-    try { await signIn(); } catch (e) { toast(walletError(e)); } finally { setSigningIn(false); }
+    try { await signIn(); } catch (e) { if (!(e instanceof Elsewhere)) toast(walletError(e)); } finally { setSigningIn(false); }
   };
   // On the landing page, connecting opens the app (with any ?basket= mix carried along).
   const enter = async () => { await signIn(); location.assign(`/app${location.search}`); };
@@ -301,6 +322,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
             <h2 className="t-heading" id="connect-title">Your pay, invested on Base</h2>
             <p className="t-body-sm">USDC lands in your wallet and your rule buys Coinbase stock tokens with part of it.</p>
             {gift?.open && <Notice title={`A gift box of USDC is waiting: make your Nest wallet to open it. ${gift.left} left.`} />}
+            {embedded && <Notice tone="warning" title="This app's browser can't connect a wallet." action={<button className="link-btn" onClick={openOutside}>Open in your browser</button>} />}
             <button className="btn btn-primary" onClick={headerSignIn} disabled={!ready || signingIn} data-loading={signingIn}>
               {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <TokenIcon ticker="BASE" size={18} />}Continue with Base Account
             </button>
@@ -413,6 +435,11 @@ export function Home({ area }: { area: "landing" | "app" }) {
           </nav>
         </main>
       )}
+      <Sheet open={outside} onOpenChange={setOutside} title="Open Nest in your browser">
+        <p className="t-body-sm">This app&apos;s built-in browser can&apos;t open the passkey window your Base Account signs with. Open Nest in Safari or Chrome and connect there.</p>
+        <button className="btn btn-primary" onClick={openOutside}><ArrowSquareOut className="icon" size={18} weight="bold" aria-hidden />Open in your browser</button>
+        <button className="btn btn-secondary" onClick={() => copy(`${location.origin}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`, "Link")}><LinkSimple className="icon" size={18} weight="bold" aria-hidden />Copy link</button>
+      </Sheet>
       {ready && <SiteFooter />}
       <Toaster />
     </TipProvider>
