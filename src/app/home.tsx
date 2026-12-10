@@ -48,6 +48,7 @@ const openOutside = () => {
     : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
 };
 class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
+const phoneBrowser = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Safari" : /Android/i.test(navigator.userAgent) ? "Chrome" : null;
 const fetchView = async (a: string): Promise<View> => (await fetch(`/api/account?address=${a}`)).json();
 
 // Phones: the signed-in app is three tabs behind a bar at the bottom; wider screens show every section at once.
@@ -63,7 +64,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const [signingIn, setSigningIn] = useState(false);
   const [outside, setOutside] = useState(false); // the "open in your browser" sheet
   const [embedded, setEmbedded] = useState(false); // this page is inside another app's browser
-  useEffect(() => setEmbedded(inApp()), []);
+  const [phone, setPhone] = useState<string | null>(null); // the phone's own browser, by name
+  useEffect(() => { setEmbedded(inApp()); setPhone(phoneBrowser()); }, []);
   const [loadFailed, setLoadFailed] = useState(false);
   const seen = useRef<Map<string, string> | null>(null); // each payment's state at the last poll, to say what changed
   const [ruleOpen, setRuleOpen] = useState(false); // signed in, the rule is edited in a sheet opened from the top band
@@ -144,8 +146,10 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const signIn = async () => {
     if (inApp()) { setOutside(true); throw new Elsewhere("Open Nest in your browser to connect your wallet."); }
     const [a] = await ((await provider()).request({ method: "eth_requestAccounts" }) as Promise<string[]>).catch((e) => {
-      // Some in-app browsers are not recognisable from their name: a blocked window or missing passkeys says it.
-      if (/popup|blocked|webauthn|passkey|not supported|notallowed/i.test(e instanceof Error ? e.message : String(e))) setOutside(true);
+      // On a phone, any failure that is not the user cancelling may be a browser that blocks the passkey window
+      // (some in-app browsers are not recognisable from their name): offer the phone's own browser.
+      const text = e instanceof Error ? e.message : String(e), cancelled = (e as { code?: number })?.code === 4001 || /reject|denied|cancel|closed/i.test(text);
+      if (phoneBrowser() && !cancelled) setOutside(true);
       throw e;
     });
     localStorage.setItem("nest.account", a.toLowerCase());
@@ -322,11 +326,12 @@ export function Home({ area }: { area: "landing" | "app" }) {
             <h2 className="t-heading" id="connect-title">Your pay, invested on Base</h2>
             <p className="t-body-sm">USDC lands in your wallet and your rule buys Coinbase stock tokens with part of it.</p>
             {gift?.open && <Notice title={`A gift box of USDC is waiting: make your Nest wallet to open it. ${gift.left} left.`} />}
-            {embedded && <Notice tone="warning" title="This app's browser can't connect a wallet." action={<button className="link-btn" onClick={openOutside}>Open in your browser</button>} />}
+            {embedded && <Notice tone="warning" title="This app's browser can't connect a wallet." action={<button className="link-btn" onClick={openOutside}>Open in {phone ?? "your browser"}</button>} />}
             <button className="btn btn-primary" onClick={headerSignIn} disabled={!ready || signingIn} data-loading={signingIn}>
               {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <TokenIcon ticker="BASE" size={18} />}Continue with Base Account
             </button>
             <p className="t-meta">Coinbase&apos;s passkey wallet. Nothing to install.</p>
+            {phone && !embedded && <button className="link-btn" onClick={openOutside}>Trouble connecting? Open in {phone}</button>}
           </section>
         </main>
       ) : (
@@ -435,9 +440,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
           </nav>
         </main>
       )}
-      <Sheet open={outside} onOpenChange={setOutside} title="Open Nest in your browser">
-        <p className="t-body-sm">This app&apos;s built-in browser can&apos;t open the passkey window your Base Account signs with. Open Nest in Safari or Chrome and connect there.</p>
-        <button className="btn btn-primary" onClick={openOutside}><ArrowSquareOut className="icon" size={18} weight="bold" aria-hidden />Open in your browser</button>
+      <Sheet open={outside} onOpenChange={setOutside} title={`Open Nest in ${phone ?? "your browser"}`}>
+        <p className="t-body-sm">{embedded ? "This app's built-in browser can't open the passkey window your Base Account signs with." : "Your wallet didn't open. This browser may be blocking the passkey window your Base Account signs with."} Open Nest in {phone ?? "Safari or Chrome"} and connect there.</p>
+        <button className="btn btn-primary" onClick={openOutside}><ArrowSquareOut className="icon" size={18} weight="bold" aria-hidden />Open in {phone ?? "your browser"}</button>
         <button className="btn btn-secondary" onClick={() => copy(`${location.origin}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`, "Link")}><LinkSimple className="icon" size={18} weight="bold" aria-hidden />Copy link</button>
       </Sheet>
       {ready && <SiteFooter />}
