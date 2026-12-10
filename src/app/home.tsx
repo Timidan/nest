@@ -76,8 +76,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   const [sendOpen, setSendOpen] = useState(false); // signed in, the rule is edited in a sheet opened from the top band
   const [mode, setMode] = useState<"public" | "private">("public"); // how clients pay in; remembered per account
   useEffect(() => { if (account) setMode(localStorage.getItem(`nest.pay-mode.${account}`) === "private" ? "private" : "public"); }, [account]);
-  const [modePlays, setModePlays] = useState(0); // its mark plays only when the user picks, not on load
-  const pickMode = (m: "public" | "private") => { if (m !== mode) setModePlays((n) => n + 1); setMode(m); localStorage.setItem(`nest.pay-mode.${account}`, m); };
+  const pickMode = (m: "public" | "private") => { setMode(m); localStorage.setItem(`nest.pay-mode.${account}`, m); };
 
   const [tab, setTab] = useState<Tab>("home");
   const [tabDir, setTabDir] = useState(1); // the new tab slides in from its side
@@ -364,8 +363,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
                   <h2 className="t-title" id="add-title">Add money</h2>
                   {on && privateLinksOn && (
                     <div className="track" role="group" aria-label="How clients pay you">
-                      <button aria-pressed={mode === "public"} onClick={() => pickMode("public")}><ModeMark mode="public" play={mode === "public" ? modePlays : 0} />Public</button>
-                      <button aria-pressed={mode === "private"} onClick={() => pickMode("private")}><ModeMark mode="private" play={mode === "private" ? modePlays : 0} />Private</button>
+                      <button aria-pressed={mode === "public"} onClick={() => pickMode("public")}><ModeMark mode="public" />Public</button>
+                      <button aria-pressed={mode === "private"} onClick={() => pickMode("private")}><ModeMark mode="private" />Private</button>
                     </div>
                   )}
                 </div>

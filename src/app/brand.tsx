@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { Globe, LockSimple } from "@phosphor-icons/react";
 import { BASE_D, letterAt, mountMark, ONCE_FROM, ONCE_TO, REED_D, RIM_D } from "./mark-animation";
 
 // The Catchstitch mark and the Nest wordmark, same geometry as design/logo/concept-1-catchstitch-v2.html.
@@ -31,32 +32,10 @@ function StaticMark({ id }: { id: string }) {
   );
 }
 
-/**
- * The pay-in choice, drawn from the mark: the reed is the payment, the bowl is your wallet. Public: the reed draws in
- * from outside, its whole path in view. Private: it travels in and only its end inside the bowl stays, so where it came
- * from can't be seen (the pool pays it out unlinked). Each plays once when chosen (`play` counts choices; 0 is still).
- */
-const REED_LINE = "M82 15C84.5 28 81.5 43 71.5 56C58.5 73 37.5 82 17 78"; // the reed's centre line (mark-animation.ts)
-export function ModeMark({ mode, play = 0, size = 24 }: { mode: "public" | "private"; play?: number; size?: number }) {
-  const id = "p" + useId().replace(/[^a-z0-9]/gi, "");
-  return (
-    <svg key={play} className="mode-mark" data-mode={mode} data-play={play > 0 || undefined} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <defs>
-        <mask id={`${id}r`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-          <rect x="-20" y="-20" width="140" height="140" fill="white" />
-          <path d={RIM_D} fill="black" stroke="black" strokeWidth="6" />
-        </mask>
-        <mask id={`${id}s`} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-          <path className="mode-reed" d={REED_LINE} pathLength={1} fill="none" stroke="white" strokeWidth="26" />
-        </mask>
-      </defs>
-      <g fill="currentColor">
-        <path className="mode-base" d={BASE_D} />
-        <g mask={`url(#${id}r)`}><g mask={`url(#${id}s)`}><path d={REED_D} fill="var(--mark-accent)" stroke="var(--cut, var(--bg))" strokeWidth="6" paintOrder="stroke" /></g></g>
-        <path d={RIM_D} />
-      </g>
-    </svg>
-  );
+/** The pay-in choice: a globe for public (anyone can trace it), a lock for private. */
+export function ModeMark({ mode, size = 18 }: { mode: "public" | "private"; size?: number }) {
+  const Icon = mode === "public" ? Globe : LockSimple;
+  return <Icon className="mode-mark" size={size} aria-hidden="true" />;
 }
 
 export function NestMark({ size = 24 }: { size?: number }) {

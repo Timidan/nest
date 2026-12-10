@@ -81,14 +81,14 @@ const EXAMPLE_HOLDINGS = [
   { ticker: "AAPL", units: 0.2051, paid: 48, now: 48.95 },
 ];
 
-// The pay-in choice with its marks; each plays when picked.
+// The pay-in choice with its icons.
 function GalleryModes() {
-  const [mode, setMode] = useState<"public" | "private">("private"), [plays, setPlays] = useState(0);
-  const pick = (m: "public" | "private") => { if (m !== mode) setPlays((n) => n + 1); setMode(m); };
+  const [mode, setMode] = useState<"public" | "private">("private");
+  const pick = (m: "public" | "private") => setMode(m);
   return (
     <div className="track" role="group" aria-label="How clients pay you">
-      <button aria-pressed={mode === "public"} onClick={() => pick("public")}><ModeMark mode="public" play={mode === "public" ? plays : 0} />Public</button>
-      <button aria-pressed={mode === "private"} onClick={() => pick("private")}><ModeMark mode="private" play={mode === "private" ? plays : 0} />Private</button>
+      <button aria-pressed={mode === "public"} onClick={() => pick("public")}><ModeMark mode="public" />Public</button>
+      <button aria-pressed={mode === "private"} onClick={() => pick("private")}><ModeMark mode="private" />Private</button>
     </div>
   );
 }
