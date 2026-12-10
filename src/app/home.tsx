@@ -42,9 +42,11 @@ const inApp = () => {
   if (/CoinbaseWallet|CoinbaseBrowser|BaseApp|\bBase\//i.test(ua) || "ethereum" in window) return false; // a wallet's own browser connects fine
   return /\bwv\b|Twitter|FBA[NV]|Instagram|Telegram|Line\/|LinkedInApp|TikTok|musical_ly/i.test(ua);
 };
-const openOutside = () => {
+const openOutside = async () => {
   const ua = navigator.userAgent, page = `${location.host}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`;
-  location.href = /Android/i.test(ua) ? `intent://${page}#Intent;scheme=https;S.browser_fallback_url=${encodeURIComponent(`https://${page}`)};end`
+  await copy(`https://${page}`, "Link"); // if the phone refuses the hand-off, the link is ready to paste
+  // Android: name Chrome itself; in-app browsers often find no handler for a bare https intent.
+  location.href = /Android/i.test(ua) ? `intent://${page}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end`
     : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
 };
 class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
@@ -444,6 +446,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
         <p className="t-body-sm">{embedded ? "This app's built-in browser can't open the passkey window your Base Account signs with." : "Your wallet didn't open. This browser may be blocking the passkey window your Base Account signs with."} Open Nest in {phone ?? "Safari or Chrome"} and connect there.</p>
         <button className="btn btn-primary" onClick={openOutside}><ArrowSquareOut className="icon" size={18} weight="bold" aria-hidden />Open in {phone ?? "your browser"}</button>
         <button className="btn btn-secondary" onClick={() => copy(`${location.origin}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`, "Link")}><LinkSimple className="icon" size={18} weight="bold" aria-hidden />Copy link</button>
+        <p className="t-meta">If {phone ?? "your browser"} does not open, paste the copied link into it.</p>
       </Sheet>
       {ready && <SiteFooter />}
       <Toaster />
