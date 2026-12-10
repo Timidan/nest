@@ -15,6 +15,8 @@ import { copy, Meter, Money, Sheet, Skeleton, Steps, Tip, TipProvider, toast, To
 import { PICKABLE, planInvestment, WEIGHT_DEFAULT, WEIGHT_MAX, WEIGHT_MIN } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 import { INDEXES } from "@/lib/indexes";
+import { AGENTS, AGENTS_FROM, agentsAbi, publicClient } from "@/lib/chain";
+import { encodeFunctionData, getAddress, isAddress, type Hex } from "viem";
 
 /** How long a rule that waits for Base to settle takes to buy: the usual minute, plus the lag Base's safe block is running at now. */
 export const settleWait = (seconds?: number | null) => (seconds ? `about ${Math.max(2, Math.round((60 + seconds) / 60))} minutes` : "a few minutes");
@@ -745,9 +747,9 @@ function LinkCard({ logo, label, title, line, children }: { logo: string; label:
   );
 }
 
-/** Bankr: one line for the user's Bankr agent; it installs Nest's skill and, with an account, connects it to that Nest. */
-export function BankrCard({ account, skillUrl }: { account?: string; skillUrl?: string }) {
-  const line = skillUrl ? `install the nest skill from ${skillUrl}${account ? ` and connect it to my Nest ${account}` : ""}` : "";
+/** Bankr on the landing page: one line for the user's Bankr agent, which installs Nest's skill. */
+export function BankrCard({ skillUrl }: { skillUrl?: string }) {
+  const line = skillUrl ? `install the nest skill from ${skillUrl}` : "";
   return (
     <LinkCard logo="/tokens/BANKR.png" label="Bankr" title="Bankr agent" line="Copy one line into Bankr and your agent can read your Nest and rebalance it.">
       <button className="btn btn-secondary btn-s" disabled={!line} onClick={() => copy(line, "Bankr line")}>
@@ -757,26 +759,119 @@ export function BankrCard({ account, skillUrl }: { account?: string; skillUrl?: 
   );
 }
 
+type SendTx = (tx: { from: Hex; to: Hex; data: Hex }) => Promise<unknown>;
+type TelegramLink = { linked: boolean; onConnect: () => Promise<string>; onDisconnect: () => Promise<void> };
+/** The agent this Nest wallet approved on NestAgents (latest AgentSet with rights), read from Base in 50,000-block steps. */
+async function seatedAgent(account: Hex): Promise<Hex | null> {
+  const tip = await publicClient.getBlockNumber(), last = new Map<Hex, number>();
+  for (let from = AGENTS_FROM; from <= tip; from += 50_000n) {
+    const to = from + 49_999n < tip ? from + 49_999n : tip;
+    for (const l of await publicClient.getLogs({ address: AGENTS!, event: agentsAbi[2], args: { account }, fromBlock: from, toBlock: to })) last.set(l.args.agent!, l.args.rights!);
+  }
+  return [...last].reverse().find(([, r]) => r > 0)?.[0] ?? null;
+}
+
 /**
- * Telegram: Nest's bot tells this chat when money lands, is invested or is rebalanced. Connect signs a free message
- * and returns a one-time link to the bot; opening it and pressing Start links the chat.
+ * Seats: what is plugged into this Nest, as small buttons, each opening its sheet. A connected seat shows the partner's
+ * own colours and says On; an empty one is grey and says Off. Bankr is the first agent seat: once this wallet approves
+ * a Bankr wallet on Base, that agent can buy this Nest's picks with its USDC. Telegram is the alerts seat.
  */
-export function TelegramCard({ linked, onConnect, onDisconnect }: { linked: boolean; onConnect: () => Promise<string>; onDisconnect: () => Promise<void> }) {
+export function Seats({ account, skillUrl, sendTx, bankr, telegram }: { account: Hex; skillUrl?: string; sendTx?: SendTx; bankr: boolean; telegram?: TelegramLink }) {
+  const [open, setOpen] = useState<"bankr" | "telegram" | null>(null);
+  const [agent, setAgent] = useState<Hex | null | undefined>(undefined); // undefined: not read (yet), so never shown as empty
+  const live = !!(AGENTS && sendTx);
+  useEffect(() => { if (live) seatedAgent(account).then(setAgent, () => setAgent(undefined)); }, [account, live]);
+  const sheet = (id: "bankr" | "telegram") => ({ open: open === id, onOpenChange: (o: boolean) => setOpen(o ? id : null) });
+  return (
+    <>
+      <div className="seats" role="group" aria-label="Agents and alerts">
+        {bankr && <SeatButton logo="/tokens/BANKR.png" name="Bankr" on={!!agent} onClick={() => setOpen("bankr")} />}
+        {telegram && <SeatButton logo="/tokens/TELEGRAM.png" name="Telegram" on={telegram.linked} onClick={() => setOpen("telegram")} />}
+      </div>
+      {bankr && <Sheet {...sheet("bankr")} title="Bankr agent"><BankrSeat account={account} skillUrl={skillUrl} sendTx={live ? sendTx : undefined} agent={agent} setAgent={setAgent} /></Sheet>}
+      {telegram && <Sheet {...sheet("telegram")} title="Telegram alerts"><TelegramSeat {...telegram} /></Sheet>}
+    </>
+  );
+}
+
+function SeatButton({ logo, name, on, onClick }: { logo: string; name: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" className="seat" data-on={on || undefined} onClick={onClick}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a 40px static logo */}
+      <img src={logo} width={20} height={20} alt="" />
+      {name}<span className="seat-state">{on ? "On" : "Off"}</span>
+    </button>
+  );
+}
+
+/** The Bankr seat: the line for the agent, then (once seats are live) approve its wallet or remove it, one wallet transaction each. */
+function BankrSeat({ account, skillUrl, sendTx, agent, setAgent }: { account: Hex; skillUrl?: string; sendTx?: SendTx; agent: Hex | null | undefined; setAgent: (a: Hex | null) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const line = skillUrl ? `install the nest skill from ${skillUrl} and connect it to my Nest ${account}` : "";
+  const set = async (who: Hex, rights: number) => {
+    setBusy(true);
+    try {
+      await sendTx!({ from: account, to: AGENTS!, data: encodeFunctionData({ abi: agentsAbi, functionName: "setAgent", args: [who, rights] }) });
+      for (let i = 0; i < 20; i++) { // until Base shows it
+        if ((await publicClient.readContract({ address: AGENTS!, abi: agentsAbi, functionName: "rightsOf", args: [account, who] })) === rights) break;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      setAgent(rights ? who : null); setText("");
+      toast(rights ? "Bankr is on. It can buy your picks with this Nest’s USDC." : "Bankr is off. That wallet can no longer buy for this Nest.");
+    } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
+  };
+  const valid = isAddress(text.trim()) && text.trim().toLowerCase() !== account.toLowerCase();
+  return (
+    <div className="seat-sheet">
+      {sendTx ? (
+        <dl className="seat-terms">
+          <dt>Can</dt><dd>Buy your picks with this Nest’s USDC. The stock lands here; Bankr pays the gas.</dd>
+          <dt>Can’t</dt><dd>Send money anywhere else, buy other stocks, or sell.</dd>
+        </dl>
+      ) : <p className="t-body-sm">Copy one line into Bankr and your agent can read your Nest and rebalance it.</p>}
+      <button className="btn btn-secondary btn-s" disabled={!line} onClick={() => copy(line, "Bankr line")}>
+        <Copy className="icon" size={16} aria-hidden />{line ? "Copy Bankr line" : "Bankr: soon"}
+      </button>
+      {sendTx && agent && (
+        <p className="row"><span className="t-meta">Approved: {short(agent)}</span><button className="link-btn" disabled={busy} onClick={() => set(agent, 0)}>Remove</button></p>
+      )}
+      {sendTx && agent === null && (
+        <form className="seat-form" onSubmit={(e) => { e.preventDefault(); if (valid) set(getAddress(text.trim()), 1); }}>
+          <label className="field">
+            <span className="t-meta">Your Bankr wallet on Base</span>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" autoComplete="off" spellCheck={false} />
+          </label>
+          <button className="btn btn-primary btn-s" disabled={!valid || busy} data-loading={busy}>
+            {busy && <CircleNotch className="icon spin" size={16} weight="bold" aria-hidden />}Approve Bankr
+          </button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Telegram seat: Nest's bot tells this chat when money lands, is invested or is rebalanced. Connect signs a free
+ * message and returns a one-time link to the bot; opening it and pressing Start links the chat.
+ */
+function TelegramSeat({ linked, onConnect, onDisconnect }: TelegramLink) {
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { toast(walletError(e)); } finally { setBusy(false); } };
   return (
-    <LinkCard logo="/tokens/TELEGRAM.png" label="Telegram" title="Telegram alerts" line="A message when USDC lands, when it is invested and when your mix rebalances.">
+    <div className="seat-sheet">
+      <p className="t-body-sm">A message when USDC lands, when it is invested and when your mix rebalances.</p>
       {linked ? (
-        <span className="row"><span className="t-meta">Connected</span><button className="link-btn" disabled={busy} onClick={() => run(async () => { await onDisconnect(); setUrl(null); })}>Disconnect</button></span>
+        <p className="row"><span className="t-meta">Connected</span><button className="link-btn" disabled={busy} onClick={() => run(async () => { await onDisconnect(); setUrl(null); })}>Disconnect</button></p>
       ) : url ? (
-        <span className="row"><a className="btn btn-primary btn-s" href={url} target="_blank" rel="noopener noreferrer">Open Telegram</a><span className="t-meta"><CircleNotch className="icon spin" size={14} aria-hidden /> Waiting for Start in Telegram</span></span>
+        <p className="row"><a className="btn btn-primary btn-s" href={url} target="_blank" rel="noopener noreferrer">Open Telegram</a><span className="t-meta"><CircleNotch className="icon spin" size={14} aria-hidden /> Waiting for Start in Telegram</span></p>
       ) : (
-        <button className="btn btn-secondary btn-s" disabled={busy} data-loading={busy} onClick={() => run(async () => setUrl(await onConnect()))}>
+        <button className="btn btn-primary btn-s" disabled={busy} data-loading={busy} onClick={() => run(async () => setUrl(await onConnect()))}>
           {busy && <CircleNotch className="icon spin" size={16} weight="bold" aria-hidden />}Connect Telegram
         </button>
       )}
-    </LinkCard>
+    </div>
   );
 }
 

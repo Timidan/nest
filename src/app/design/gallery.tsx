@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowSquareOut, CircleNotch, ClipboardText, Copy, Fingerprint, House, Pulse, ShareNetwork, SlidersHorizontal } from "@phosphor-icons/react";
-import { Activity, BankrCard, Holdings, RulePanel, Summary, TelegramCard, TimeAgo, TopBar, type Payment, type RuleDraft, type Selling } from "../account";
+import { Activity, BankrCard, Holdings, RulePanel, Seats, Summary, TimeAgo, TopBar, type Payment, type RuleDraft, type Selling } from "../account";
 import { ModeMark } from "../brand";
 import { Ground, type GroundKind } from "../ground";
 import { Address, copy, Info, Notice, TipProvider, Toaster, toast } from "../ui";
@@ -98,8 +98,9 @@ function GalleryLinks() {
   const [linked, setLinked] = useState(false);
   return (
     <div className="links-row">
-      <BankrCard account={WALLET} skillUrl="https://github.com/Timidan/nest-skill/tree/main/nest" />
-      <TelegramCard linked={linked} onConnect={async () => { await new Promise((r) => setTimeout(r, 700)); setTimeout(() => setLinked(true), 4000); return "https://t.me/"; }} onDisconnect={async () => setLinked(false)} />
+      <Seats account={WALLET} skillUrl="https://github.com/Timidan/nest-skill/tree/main/nest" bankr sendTx={async () => { await new Promise((r) => setTimeout(r, 700)); }}
+        telegram={{ linked, onConnect: async () => { await new Promise((r) => setTimeout(r, 700)); setTimeout(() => setLinked(true), 4000); return "https://t.me/"; }, onDisconnect: async () => setLinked(false) }} />
+      <BankrCard skillUrl="https://github.com/Timidan/nest-skill/tree/main/nest" />
     </div>
   );
 }

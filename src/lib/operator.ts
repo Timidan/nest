@@ -4,7 +4,7 @@
 import { concat, createWalletClient, decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
-import { BASESCAN, builderSuffix, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SPM, spmAbi, USDC } from "./chain.ts";
+import { AGENTS, agentsAbi, BASESCAN, builderSuffix, WIRING, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SPM, spmAbi, USDC } from "./chain.ts";
 import { getDb, stopSelling, weekSpend } from "./db.ts";
 import { POOLS } from "./pools.ts";
 import { holdingsOf } from "./holdings.ts";
@@ -53,7 +53,7 @@ function activeAccounts(): Active[] {
  * once Base is very unlikely to reorder it.
  */
 async function scan(accounts: Active[]) {
-  const ignore = new Set([ROUTER, SPM, REBALANCER, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
+  const ignore = new Set([ROUTER, SPM, REBALANCER, AGENTS, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
   // ponytail: Aerodrome routers and the Earn vault (the user's own swaps and withdrawals) are not ignored yet; add them when Earn ships.
   const insert = db.prepare("INSERT OR IGNORE INTO deposits (tx_hash, log_index, account, from_address, amount, block_number, at) VALUES (?, ?, ?, ?, ?, ?, ?)");
   const record = async (to: Hex[], first: bigint, last: bigint, advance: boolean) => {
@@ -212,7 +212,7 @@ async function revokes() {
     // settle() always moves such a buy on (sends it again, or takes its nonce), so this never waits forever.
     if (sentBuys() > 0 || (await onItsWay())) break;
     if (!withinToday("revokes", REVOKES_A_DAY)) { console.error(`revoke budget for today is used up; ${rows.length} permissions wait (Nest has already stopped using them)`); break; }
-    await send(permission.spender, concat([encodeFunctionData({ abi: routerAbi, functionName: "revoke", args: [permission] }), builderSuffix()]), (hash) => { sending = true; setState(`revoke:${r.hash}`, hash); });
+    await send(AGENTS ?? permission.spender, concat([encodeFunctionData({ abi: routerAbi, functionName: "revoke", args: [permission] }), builderSuffix()]), (hash) => { sending = true; setState(`revoke:${r.hash}`, hash); });
     break; // one transaction a tick; the next tick reads from Base whether it is revoked
   } catch (e) {
     console.error(new Date().toISOString(), `revoke ${r.hash}:`, e instanceof Error ? e.message : e);
@@ -289,13 +289,14 @@ async function plan(byAccount: Map<string, Active>) {
 }
 
 /** Rehearse the exact calls on live Base state. Returns each leg's stock out, or the refusal reason. */
-async function rehearse(calls: { to: Hex; data: Hex }[]): Promise<{ outs: bigint[] } | { reason: string }> {
+async function rehearse(calls: { to: Hex; data: Hex }[]): Promise<{ outs: bigint[] } | { reason: string; wiring: boolean }> {
   const [block] = (await publicClient.request({
     method: "eth_simulateV1" as never,
     params: [{ blockStateCalls: [{ calls: calls.map((c) => ({ from: operatorAddress, ...c, gas: toHex(8_000_000) })) }], validation: false }, "latest"] as never,
   })) as { calls: { status: Hex; returnData?: Hex; logs: { topics: Hex[]; data: Hex; address: Hex }[]; error?: { data?: Hex } }[] }[];
   const last = block.calls[block.calls.length - 1];
-  if (last.status !== "0x1") return { reason: reasonFor(last.error?.data ?? last.returnData) }; // nodes differ on where they put the revert data
+  const err = last.error?.data ?? last.returnData; // nodes differ on where they put the revert data
+  if (last.status !== "0x1") return { reason: reasonFor(err), wiring: WIRING.has((err ?? "").slice(0, 10).toLowerCase()) };
   const outs = last.logs
     .filter((l) => l.address.toLowerCase() === ROUTER!.toLowerCase())
     .map((l) => { try { return decodeEventLog({ abi: routerAbi, data: l.data, topics: l.topics as [Hex, ...Hex[]] }); } catch { return null; } })
@@ -326,7 +327,8 @@ async function execute(byAccount: Map<string, Active>) {
     const approve = { to: SPM as Hex, data: concat([encodeFunctionData({ abi: spmAbi, functionName: "approveWithSignature", args: [permission, a.signature] }), builderSuffix()]) };
     const investData = (l: typeof legs) => concat([encodeFunctionData({ abi: routerAbi, functionName: "invest", args: [permission, l, inv.memo] }), builderSuffix()]);
 
-    const trial = await rehearse([...(approved ? [] : [approve]), { to: ROUTER, data: investData(legs) }]);
+    const trial = await rehearse([...(approved ? [] : [approve]), { to: AGENTS ?? ROUTER, data: investData(legs) }]);
+    if ("reason" in trial && trial.wiring) { console.error(new Date().toISOString(), "the router does not take buys from this server key or path (switch-over or key rotation in progress?); payments wait"); break; }
     if ("reason" in trial) { update(inv.memo, { status: "skipped", reason: trial.reason }); continue; }
     if (trial.outs.length !== legs.length) throw new Error("the rehearsal did not return every leg");
     const safeLegs = legs.map((l, i) => ({ ...l, minOut: (trial.outs[i] * 99n) / 100n })); // the router's own Chainlink floor still applies
@@ -347,7 +349,7 @@ async function execute(byAccount: Map<string, Active>) {
       break;
     }
     if (!a.approved_tx) db.prepare("UPDATE permissions SET approved_tx = 'approved-elsewhere' WHERE hash = ?").run(a.hash); // someone else submitted the user's signature
-    const sent = await send(ROUTER, investData(safeLegs), (hash, raw, nonce) => {
+    const sent = await send(AGENTS ?? ROUTER, investData(safeLegs), (hash, raw, nonce) => {
       sending = true;
       const claimed = db.prepare(`UPDATE investments SET status = 'sent', tx_hash = ?, raw_tx = ?, nonce = ?, updated_at = ? WHERE memo = ? AND status = 'pending' AND ${stillLive}`).run(hash, raw, nonce, Date.now(), inv.memo, a.hash);
       if (!claimed.changes) throw new Error("the rule was turned off or replaced first; nothing was broadcast");
@@ -370,7 +372,7 @@ type Rebalance = { memo: Hex; account: Hex; ticker: string; units: number; buys:
 const feedAbi = parseAbi(["function latestRoundData() view returns (uint80, int256 answer, uint256, uint256 updatedAt, uint80)", "function decimals() view returns (uint8)"]);
 const DAY_MS = 86_400_000, RECHECK_MS = Number(process.env.REBALANCE_RECHECK_MS ?? 3_600_000), FRESH_S = 6 * 3600, MIN_SALE = 0.01; // a cent: small wallets rebalance too (the operator pays the gas)
 // Waiting, not refusing: these clear on their own (markets reopen, the owner unpauses). The week is not used.
-const WAIT = new Set(["StaleFeed", "IsPaused", "PoolNotAllowed", "NoFeed"]);
+const WAIT = new Set(["StaleFeed", "IsPaused", "PoolNotAllowed", "NoFeed", "NotOperator", "NotAllowed", "SameKey"]); // the last three: server wiring, not the rebalance
 const limitLive = "EXISTS (SELECT 1 FROM sell_limits WHERE hash = ? AND revoked_at IS NULL AND signature IS NOT NULL)"; // a reservation the wallet has not signed is never used
 const said: Record<string, string> = {
   ExceededSpendPermission: "This week's sell limit is used up. Nothing was sold.",
@@ -385,7 +387,7 @@ const said: Record<string, string> = {
  * One call, rehearsed on Base's latest state from the operator: fine (with what it returned), or the error by name.
  * A request Base did not answer throws: that is not a refusal.
  */
-async function trialRun(data: Hex, to: Hex = REBALANCER!): Promise<{ ok: true; returned?: Hex } | { ok: false; error: string; args?: readonly unknown[] }> {
+async function trialRun(data: Hex, to: Hex = AGENTS ?? REBALANCER!): Promise<{ ok: true; returned?: Hex } | { ok: false; error: string; args?: readonly unknown[] }> {
   const [block] = (await publicClient.request({
     method: "eth_simulateV1" as never,
     params: [{ blockStateCalls: [{ calls: [{ from: operatorAddress, to, data, gas: toHex(8_000_000) }] }], validation: false }, "latest"] as never,
@@ -393,7 +395,7 @@ async function trialRun(data: Hex, to: Hex = REBALANCER!): Promise<{ ok: true; r
   const c = block.calls[0];
   if (c.status === "0x1") return { ok: true, returned: c.returnData };
   try {
-    const e = decodeErrorResult({ abi: rebalancerAbi, data: c.error?.data ?? c.returnData ?? "0x" });
+    const e = decodeErrorResult({ abi: [...rebalancerAbi, ...agentsAbi], data: c.error?.data ?? c.returnData ?? "0x" });
     return { ok: false, error: e.errorName, args: e.args };
   } catch {
     return { ok: false, error: "an unnamed error" };
@@ -570,7 +572,7 @@ async function rebalances(byAccount: Map<string, Active>) {
     if (!trial.ok) return refuse(trial.error);
     if (!wallet) return void console.log(`[dry run] would rebalance ${r.account}: sell ${r.units / 1e8} ${r.ticker}c, buy ${buys.map((b) => `${b.ticker} $${Number(b.usdcIn) / 1e6}`).join(", ")}`);
     if (!withinToday("sends", SENDS_A_DAY)) return;
-    const hash = await send(REBALANCER, data(buys), (hash, raw, nonce) => {
+    const hash = await send(AGENTS ?? REBALANCER!, data(buys), (hash, raw, nonce) => {
       sending = true;
       const claimed = db.prepare(`UPDATE rebalances SET status = 'sent', tx_hash = ?, raw_tx = ?, nonce = ?, buys = ?, updated_at = ? WHERE memo = ? AND status = 'pending' AND ${limitLive}`)
         .run(hash, raw, nonce, JSON.stringify(buys.map((b) => ({ ticker: b.ticker, usdcIn: String(b.usdcIn) }))), Date.now(), r.memo, r.limit_hash);

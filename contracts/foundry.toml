@@ -10,3 +10,7 @@ optimizer = false
 fs_permissions = [{ access = "read", path = "./script/pools.json" }, { access = "read", path = "./test/fixtures" }] # the deploy script reads the pool list; tests read their fixtures
 
 # See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
+
+# Base's own public RPC, the default for deploys and owner calls: `--rpc-url base` (run from contracts/).
+[rpc_endpoints]
+base = "https://mainnet.base.org"

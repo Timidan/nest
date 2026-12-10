@@ -719,6 +719,23 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .link-card:not([data-seen]) .link-strand path { animation-play-state: paused; }
 .link-strand path.link-guide { stroke: var(--border); stroke-dasharray: none; animation: none; }
 .link-copy { display: grid; gap: 2px; max-width: 34ch; }
+/* Seats: what is plugged into this Nest. Grey and dashed when empty; the partner's own colours, a solid edge and the
+   word On when connected. Each opens its sheet. */
+.seats { display: flex; flex-wrap: wrap; gap: 8px; }
+.seat { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 10px 4px 6px; border: 1px dashed var(--border-vis); border-radius: var(--r-ctl); background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; transition-property: color, border-color, background-color; transition-duration: var(--dur-fast); }
+.seat img { border-radius: 5px; filter: grayscale(1); opacity: 0.55; transition-property: filter, opacity; transition-duration: var(--dur-fast); }
+.seat:hover { color: var(--ink); border-color: var(--ink); }
+.seat[data-on] { border-style: solid; border-color: var(--ink); color: var(--ink); background: var(--surface); }
+.seat[data-on] img { filter: none; opacity: 1; }
+.seat-state { font-size: 12px; color: var(--muted); }
+.seat[data-on] .seat-state { color: var(--success); }
+@media (pointer: coarse) { .seat { min-height: 44px; } }
+.seat-sheet { display: grid; gap: 16px; justify-items: start; }
+.seat-terms { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+.seat-terms dt { color: var(--muted); font-size: 13px; }
+.seat-terms dd { margin: 0; font-size: 14px; }
+.seat-form { display: grid; gap: 8px; width: 100%; }
+.seat-form .field, .seat-form input { width: 100%; }
 .link-copy h3, .link-copy p { margin: 0; }
 @keyframes strand { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .link-strand path { animation: none; } }

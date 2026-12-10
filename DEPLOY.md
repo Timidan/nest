@@ -148,6 +148,39 @@ cast send $ROUTER "acceptOwnership()" --account <next owner's key> --rpc-url $BA
 
 Check it with `cast call $ROUTER "owner()(address)" --rpc-url $BASE_RPC_URL`.
 
+## Agent seats (NestAgents)
+
+A Nest wallet can approve an outside agent (a Bankr wallet first) to buy its picks with its own USDC, up to its weekly limit and never under the Chainlink floor; the stock always lands in the Nest wallet. NestAgents becomes the router's operator and forwards calls from Nest's server and from approved agents. The router and rebalancer do not change.
+
+1. Rehearse on live Base state (no key, nothing sent): `(cd contracts && forge build) && node contracts/script/simulate-agents.mjs` (all 36 steps must pass) and `VIA_SEAT=1 node contracts/script/simulate-rebalancer.mjs` (PASS).
+2. Deploy (any key pays the gas; it takes the router's current operator as its server key). Note the address and block it prints:
+
+```bash
+(cd contracts && forge script script/DeployAgents.s.sol --rpc-url base --account nest-owner --broadcast)
+```
+
+3. Stop every operator that holds the server key (your terminal, and any host you started one on), with nothing of its own in flight. A server whose calls the router refuses keeps payments waiting rather than skipping them, but one running the wrong way round still wastes your sends. In `.env.local` set `NEXT_PUBLIC_AGENTS=<address>` and `NEXT_PUBLIC_AGENTS_FROM_BLOCK=<block>`. Regenerate the skill's markets and publish the skill folder to github.com/Timidan/nest-skill:
+
+```bash
+set -a && . ./.env.local && set +a && node contracts/script/skill-markets.ts
+```
+
+4. Switch the router's operator to the seat (the owner key). From here the server's direct calls are refused, so restart the operator and rebuild the app right after:
+
+```bash
+(cd contracts && cast send 0xac124f448e135DC460ffa08aA8b3C68E7b093c55 "setOperator(address)" <NestAgents address> --account nest-owner --rpc-url base)
+```
+
+5. Check: `(cd contracts && cast call 0xac124f448e135DC460ffa08aA8b3C68E7b093c55 "operator()(address)" --rpc-url base)` prints the seat; the next buy of a real payment goes through it.
+
+**Undo:** `(cd contracts && cast send 0xac124f448e135DC460ffa08aA8b3C68E7b093c55 "setOperator(address)" 0x4FF1c41A25282a8928efaCC0C151ED597B5f84F4 --account nest-owner --rpc-url base)`, remove `NEXT_PUBLIC_AGENTS` from `.env.local`, restart the operator and rebuild. Approved agents stop at once.
+
+**The demo (Bankr as the first agent):**
+1. In the Nest app, on the Bankr card, paste your Bankr wallet's Base address and press **Approve to invest** (one passkey prompt).
+2. The Nest wallet needs USDC and room left in its weekly limit.
+3. To your Bankr agent: "invest $2 of my Nest's USDC from your seat". It runs `seat.mjs`, asks one question naming both wallets, and sends one transaction from the Bankr wallet ("arbitrary contract calls" on). The stock lands in the Nest wallet; the Bankr wallet pays only the gas.
+4. **Remove** on the same card ends it.
+
 ## 6. Hosting
 
 Only after step 5 has worked.

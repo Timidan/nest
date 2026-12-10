@@ -9,6 +9,20 @@ export const SPM = "0xf85210B21cC50302F477BA56686d2019dC9b67Ad" as const; // Coi
 export const ROUTER = process.env.NEXT_PUBLIC_ROUTER as Hex | undefined; // set once the builder deploys
 export const POOL = process.env.NEXT_PUBLIC_PRIVATE_POOL as Hex | undefined; // the private pay-in pool, once deployed
 export const REBALANCER = process.env.NEXT_PUBLIC_REBALANCER as Hex | undefined; // NestRebalancer, once deployed
+// NestAgents, the router's operator once the owner switches to it: the server's buys, rebalances and turn-offs go
+// through it, and a Nest wallet approves outside agents there. Unset, the server calls the router and rebalancer directly.
+export const AGENTS = process.env.NEXT_PUBLIC_AGENTS as Hex | undefined;
+export const AGENTS_FROM = BigInt(process.env.NEXT_PUBLIC_AGENTS_FROM_BLOCK ?? 0); // its deploy block, where its log scan starts
+export const agentsAbi = parseAbi([
+  "function setAgent(address agent, uint8 rights)",
+  "function rightsOf(address account, address agent) view returns (uint8)",
+  "event AgentSet(address indexed account, address indexed agent, uint8 rights)",
+  "error NotAllowed()",
+  "error SameKey()",
+]);
+// Refusals that mean the server is not wired to the router as it expects (mid switch-over, or a key rotation), never
+// anything about the payment: NotOperator (router or rebalancer), NotAllowed and SameKey (NestAgents). Payments wait.
+export const WIRING = new Set(["0x7c214f04", "0x3d693ada", "0x65f1f9fc"]);
 export const BASESCAN = "https://basescan.org";
 
 export const publicClient = createPublicClient({ chain: base, transport: http(RPC) });

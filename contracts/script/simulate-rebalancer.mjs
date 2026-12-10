@@ -5,6 +5,7 @@
 // 6 hours old (markets closed), a stand-in feed at the live pool price takes its place, so the run doesn't depend on
 // market hours; the stale case itself is checked with the real feed when it is stale.
 // Usage: (cd contracts && forge build) && node contracts/script/simulate-rebalancer.mjs
+// VIA_SEAT=1: NestAgents is deployed and made the router's operator first, and every operator call goes through it.
 import { readFileSync } from "node:fs";
 import { concat, createPublicClient, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, formatUnits, getContractAddress, http, parseAbi, stringToHex, toHex } from "viem";
 import { base } from "viem/chains";
@@ -30,6 +31,8 @@ const slot0 = parseAbi(["function slot0() view returns (uint160 sqrtPriceX96, in
 const owners = [encodeAbiParameters([{ type: "address" }], [user])];
 const wallet = await client.readContract({ address: FACTORY, abi: factoryAbi, functionName: "getAddress", args: [owners, 0n] });
 const reb = getContractAddress({ from: deployer, nonce: 0n });
+const VIA_SEAT = !!process.env.VIA_SEAT, seatMaker = "0x00000000000000000000000000000000005ea7e0", seat = getContractAddress({ from: seatMaker, nonce: 0n });
+const seatArt = JSON.parse(readFileSync(new URL("../out/NestAgents.sol/NestAgents.json", import.meta.url)));
 const block = await client.getBlock();
 const now = block.timestamp;
 ANT.feed = await client.readContract({ address: ROUTER, abi: parseAbi(["function feedOf(address) view returns (address)"]), functionName: "feedOf", args: [ANT.pool] });
@@ -61,12 +64,16 @@ const unapproved = { ...permission, salt: 12n }; // signed but never approved: N
 const twice = { ...permission, salt: 11n, extraData: mixOf([1, 1, 2], [NVDA.pool, NVDA.pool, MSFT.pool]) }; // NVDA listed twice
 const rebalance = (units, buys, memo, perm = permission, sellPool = NVDA.pool) => encodeFunctionData({ abi: rebArt.abi, functionName: "rebalance", args: [perm, sellPool, units, buys, stringToHex(memo, { size: 32 })] });
 const asOwner = (fn, args) => ({ from: OWNER, to: ROUTER, data: encodeFunctionData({ abi: routerArt.abi, functionName: fn, args }) });
-const op = (data) => ({ from: OPERATOR, to: reb, data });
+const op = (data) => ({ from: OPERATOR, to: VIA_SEAT ? seat : reb, data });
 const balance = (token, who, label) => [label, { from: deployer, to: token, data: encodeFunctionData({ abi: erc20, functionName: "balanceOf", args: [who] }) }];
 const feedFor = (answer) => concat([feedArt.bytecode.object, encodeAbiParameters([{ type: "int256" }], [answer])]);
 
 const setup = [
   ["deploy the rebalancer, reading Nest's deployed router", { from: deployer, data: concat([rebArt.bytecode.object, encodeAbiParameters([{ type: "address" }], [ROUTER])]) }],
+  ...(VIA_SEAT ? [
+    ["deploy NestAgents in front of the router and this rebalancer", { from: seatMaker, data: concat([seatArt.bytecode.object, encodeAbiParameters([{ type: "address" }, { type: "address" }, { type: "address" }], [ROUTER, reb, OPERATOR])]) }],
+    ["router owner makes NestAgents the operator", asOwner("setOperator", [seat])],
+  ] : []),
   ...[["NVDA", NVDA], ["ANT", ANT], ["MSFT", MSFT]].filter(([, m]) => !m.fresh).flatMap(([t, m]) => [
     [`${t}'s Chainlink price is over 6 hours old: stand-in at the pool price`, { from: feedMaker, data: feedFor(m.answer) }],
     [`router owner points ${t} at it`, asOwner("setPool", [m.pool, m.priced, true])],

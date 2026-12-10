@@ -22,6 +22,7 @@ export const USDC = "${USDC}";
 export const SWAP_ROUTER = "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418"; // Aerodrome Slipstream SwapRouter for these pools (factory 0x9CB2)
 export const NEST_ROUTER = "${ROUTER}"; // Nest's StockRouter: its floorOut is the buy price floor, its Invested events are a Nest account's history
 export const NEST_ROUTER_FROM_BLOCK = 67583435;
+export const NEST_AGENTS = "${process.env.NEXT_PUBLIC_AGENTS ?? ""}"; // NestAgents: where a Nest wallet seats agents ("" until it is live)
 export const BUILDER_SUFFIX = "${builderSuffix(process.env.NEXT_PUBLIC_BUILDER_CODE ?? "bc_q71lm5s5")}"; // ERC-8021: Base credits each swap to Nest
 export const STOCKS = ${JSON.stringify(stocks, null, 2)};
 export const INDEXES = ${JSON.stringify(INDEXES, null, 2)};

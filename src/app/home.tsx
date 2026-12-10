@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, ChartLineUp, CircleNotch, House, LinkSimple, Receipt, SignOut, SlidersHorizontal, Wallet } from "@phosphor-icons/react";
-import { Activity, Balance, BankrCard, Holdings, PnlCard, RulePanel, SiteFooter, TelegramCard, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
+import { Activity, Balance, Holdings, PnlCard, RulePanel, Seats, SiteFooter, ruleTargets, Summary, TopBar, settleWait, short, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
 import { ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
 import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Pulse } from "./landing";
@@ -11,7 +11,7 @@ import { Address, copy, Notice, Said, Sheet, Skeleton, TipProvider, Toaster, toa
 import { PrivateLinks, privateLinksOn } from "./private-links";
 import { GiftCard, GiftEvent, GiftModal, GiftStrip, giftStatus, type GiftStatus } from "./gift";
 import { SendSheet } from "./send";
-import { BASESCAN, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
+import { AGENTS, BASESCAN, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
 import { MIN_LEG, WEIGHT_DEFAULT } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 
@@ -190,6 +190,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
     if (!res.ok) throw new Said(body.error);
     await load(account!);
     if (body.inFlight) return "Rule turned off. One buy was already on its way and may still complete.";
+    // An approved agent is stopped by the revocation on Base, which the server sends now; until it lands, it is not.
+    if (AGENTS) return "Rule turned off. Nest stops now; any agent you approved stops once Base confirms the turn-off.";
   };
 
   // Selling to rebalance. Allow: one wallet prompt per stock of the rule the wallet holds, each a weekly limit of a
@@ -423,10 +425,11 @@ export function Home({ area }: { area: "landing" | "app" }) {
               </section>}
           </div>
           {on && (view!.permission!.approved || view!.telegram) && (
-            <div className="tabpane" data-tab="home"><div className="links-row">
-              {view!.permission!.approved && <BankrCard account={account} skillUrl={process.env.NEXT_PUBLIC_BANKR_SKILL_URL} />} {/* the skill reads the rule from Base: approved there at Nest's first buy */}
-              {view!.telegram && <TelegramCard linked={view!.telegram.linked} onConnect={() => telegram("connect")} onDisconnect={async () => { await telegram("disconnect"); }} />}
-            </div></div>
+            <div className="tabpane" data-tab="home">
+              <Seats account={account as `0x${string}`} skillUrl={process.env.NEXT_PUBLIC_BANKR_SKILL_URL} bankr={!!view!.permission!.approved} /* the skill reads the rule from Base: approved there at Nest's first buy */
+                sendTx={async (tx) => (await provider()).request({ method: "eth_sendTransaction", params: [tx] })}
+                telegram={view!.telegram ? { linked: view!.telegram.linked, onConnect: () => telegram("connect"), onDisconnect: async () => { await telegram("disconnect"); } } : undefined} />
+            </div>
           )}
           <GiftModal open={giftOpen} onClose={() => setGiftOpen(false)} account={account} invest={view?.rule ? 100 - view.rule.keep : 0} picks={view?.rule?.picked ?? []} ruleOn={on} telegram={view?.telegram ? { linked: view.telegram.linked } : null}
             privateOn={on && privateLinksOn && !!pulse?.privatePay} onSetRule={() => setRuleOpen(true)} onConnectTelegram={() => telegram("connect")}

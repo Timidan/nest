@@ -2,7 +2,7 @@
 name: nest
 description: Connect a Bankr agent to the user's Nest (nest.timidan.xyz) and run it on Base — read the Nest wallet's live rule from chain (its stocks, weights, the share of each payment it invests, its weekly limit), invest the Bankr wallet's pay the same way or into an index of Coinbase tokenized stocks (AI, Big tech, Frontier), rebalance by selling what is over and buying what is under, check drift, read what Nest has bought, and pay a Nest pay link. Use when the user says "connect it to my Nest 0x…", wants to invest their pay or idle USDC in stocks, follow or rebalance to their Nest or an index, set up automatic investing, or pay a Nest link. Bundled node scripts do the chain reads, price checks, rehearsals and calldata; writes go through Bankr's arbitrary-transaction flow. NOT for perps, options, LPing, or Uniswap.
 tags: [stocks, investing, rebalancing, index, base]
-version: 0.4.0
+version: 0.5.0
 ---
 
 # nest — invest your pay in stock indexes and keep them balanced (Base)
@@ -24,6 +24,8 @@ Users usually arrive with one line from their Nest app: `install the nest skill 
 3. Offer the three things, one line each: invest their Bankr pay the same way (`plan --nest <address> --share <its invest %> --since <block> --max <cap>`, and the automation in section 3 to repeat it), rebalance their Bankr stocks to the Nest's mix (`plan --nest <address> --mode rebalance`), or send pay to the Nest wallet so Nest invests it there (`pay.mjs --to <address> <amount> --from <wallet>`).
 
 The Bankr wallet keeps its own funds and signs its own trades; the Nest wallet is the user's other wallet. Never move money between them without the user's yes.
+
+**Acting for the Nest wallet (agent seat).** If the user approved this Bankr wallet in their Nest app (the Bankr button), this agent can also invest the Nest wallet's own USDC, inside the rule the Nest wallet signed: `node scripts/seat.mjs <bankr wallet> --nest <nest wallet> --invest <usd>`. One transaction, sent from the Bankr wallet (it pays only the gas); the stock lands in the Nest wallet. Nest's contracts hold it to the Nest's picks, its weekly limit (shared with Nest's own buys) and the Chainlink floor, and to nowhere but the Nest wallet. Ask its `confirm` verbatim. If it says there is no seat, tell the user to tap Bankr in the Nest app and approve this wallet; never try another way.
 
 ## 0. Submitting transactions (read before your first one)
 
@@ -51,6 +53,7 @@ Run from the skill directory. Each prints one JSON object with `ok` and a `repor
 | Any `plan` or `portfolio` with `--nest <nest wallet>` instead of `--index <id>` | Follows the connected Nest's live rule, read from Base each run. |
 | Any `plan` above with `--mix NVDA:5,ANT:5` instead of `--index <id>` | Follows the user's own Nest mix: the stocks and relative weights (1 to 10) their Nest app shows under "Use with Bankr". Same rules, same floors. |
 | `node scripts/check.mjs <wallet> --to … --data … --gas …` | Rehearses one tx on Base right now at its gas limit; run before each swap. |
+| `node scripts/seat.mjs <bankr wallet> --nest <nest wallet> --invest <usd>` | From this agent's seat on the user's Nest: buys the Nest's picks with the Nest wallet's own USDC, delivered to the Nest wallet. Needs the user to approve this wallet under Bankr in the Nest app. |
 | `node scripts/account.mjs <wallet>` | What Nest has bought for a Nest wallet, from Nest's router on Base. |
 | `node scripts/pay.mjs <nest pay link> <usdc> --from <wallet>` | Pay a Nest pay link (`https://…/pay/0x…`) in USDC on Base: one tx. For a bare address the user gave, use `--to <address>` instead of the link. |
 
