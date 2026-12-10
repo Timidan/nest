@@ -16,6 +16,8 @@ services:
         NEXT_PUBLIC_BOX_KEY: ${NEXT_PUBLIC_BOX_KEY:-}
         NEXT_PUBLIC_REBALANCER: ${NEXT_PUBLIC_REBALANCER:-}
         NEXT_PUBLIC_BANKR_SKILL_URL: ${NEXT_PUBLIC_BANKR_SKILL_URL:-}
+        NEXT_PUBLIC_AGENTS: ${NEXT_PUBLIC_AGENTS:-}
+        NEXT_PUBLIC_AGENTS_FROM_BLOCK: ${NEXT_PUBLIC_AGENTS_FROM_BLOCK:-}
     image: nest-web
     container_name: nest-web
     restart: unless-stopped
