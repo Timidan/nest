@@ -6,7 +6,7 @@ import { Activity, Balance, Holdings, PnlCard, RulePanel, Seats, SiteFooter, rul
 import { ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
 import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Pulse } from "./landing";
-import { stringToHex } from "viem";
+import { stringToHex, type Hex } from "viem";
 import { Address, copy, Notice, Said, Sheet, Skeleton, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
 import { GiftCard, GiftEvent, GiftModal, GiftStrip, giftStatus, type GiftStatus } from "./gift";
@@ -50,22 +50,6 @@ const openOutside = async () => {
     : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
 };
 class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
-// Several calls signed at once by the user's own wallet (EIP-5792), all or none; resolves once Base confirms them.
-// With `sponsored`, Nest's paymaster pays the network fee (/api/paymaster).
-async function sendCalls(from: string, calls: { to: string; data: string }[], sponsored: boolean) {
-  const p = await provider();
-  const capabilities = sponsored ? { paymasterService: { url: `${location.origin}/api/paymaster` } } : undefined;
-  const sent = (await p.request({ method: "wallet_sendCalls", params: [{ version: "2.0.0", chainId: "0x2105", from, atomicRequired: true, calls: calls.map((c) => ({ ...c, value: "0x0" })), capabilities }] })) as string | { id: string };
-  const id = typeof sent === "string" ? sent : sent.id;
-  for (let i = 0; i < 90; i++) {
-    const s = (await p.request({ method: "wallet_getCallsStatus", params: [id] })) as { status: number };
-    if (s.status === 200) return;
-    if (s.status >= 500) throw new Said("Base undid the sale, so your shares stayed in your wallet. The price likely moved; try again.");
-    if (s.status >= 400) throw new Said("Your wallet did not send the sale, so nothing changed. Try again in a minute.");
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  throw new Said("The sale is still waiting on Base. Reload in a minute to see it.");
-}
 const phoneBrowser = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Safari" : /Android/i.test(navigator.userAgent) ? "Chrome" : null;
 const fetchView = async (a: string): Promise<View> => (await fetch(`/api/account?address=${a}`)).json();
 
@@ -429,7 +413,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <div className="tabpane" data-tab="stocks">
           {view && view.holdings.length > 0
               ? <Holdings rows={view.holdings} market={pulse?.prices} targets={on ? ruleTargets(view.rule!) : undefined} selling={on ? view.selling : undefined} onSelling={selling}
-                  sell={account ? { account, send: (calls, sponsored) => sendCalls(account, calls, sponsored), onSold: () => load(account) } : undefined} />
+                  sell={account ? { account, onSold: () => load(account), sign: async (o) => (await spendPermissions()).requestSpendPermission({
+                    account, spender: o.spender as Hex, token: o.token as Hex, chainId: 8453, allowance: BigInt(o.allowance), periodInDays: 1,
+                    start: new Date(o.start * 1000), end: new Date(o.end * 1000), salt: o.salt, extraData: o.extraData as Hex, provider: (await provider()) as never }) } : undefined} />
               : <section className="panel"><div className="panel-head"><h2 className="t-title">Your stocks</h2></div>
                 {view ? (
                   <div className="empty">

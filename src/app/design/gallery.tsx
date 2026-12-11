@@ -111,7 +111,7 @@ function GalleryHoldings() {
   const wait = () => new Promise((r) => window.setTimeout(r, 900));
   return (
     <Holdings rows={EXAMPLE_HOLDINGS} targets={{ NVDA: 0.4, ANT: 0.4, AAPL: 0.2 }} selling={selling}
-      sell={{ account: "0xea42d3b1364c86daf72d42e9e049dd5c44974a2c", send: async () => { await wait(); }, onSold: () => {} }} /* priced live on the team wallet; the gallery never sends */
+      sell={{ account: "0xea42d3b1364c86daf72d42e9e049dd5c44974a2c", sign: async () => { await wait(); throw new Error("cancelled"); }, onSold: () => {} }} /* priced live on the team wallet; the gallery never signs */
       onSelling={async (what) => {
       await wait();
       if (what === "allow") { setSelling({ limits: EXAMPLE_HOLDINGS.map((h) => ({ ticker: h.ticker, units: h.units / 4, end: Date.now() + 90 * 86_400_000 })), cancelling: false, asked: false }); return "Nest may now sell NVDA, ANT, AAPL to rebalance."; }

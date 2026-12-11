@@ -13,6 +13,16 @@ export const REBALANCER = process.env.NEXT_PUBLIC_REBALANCER as Hex | undefined;
 // through it, and a Nest wallet approves outside agents there. Unset, the server calls the router and rebalancer directly.
 export const AGENTS = process.env.NEXT_PUBLIC_AGENTS as Hex | undefined;
 export const AGENTS_FROM = BigInt(process.env.NEXT_PUBLIC_AGENTS_FROM_BLOCK ?? 0); // its deploy block, where its log scan starts
+// NestSeller: carries out a sell order the wallet signed (a one-time stock spend permission); Nest's operator sends it
+// and pays the gas. Server only: the order to sign comes from /api/sell.
+export const SELLER = process.env.SELLER as Hex | undefined;
+export const sellerAbi = parseAbi([
+  "struct SpendPermission { address account; address spender; address token; uint160 allowance; uint48 period; uint48 start; uint48 end; uint256 salt; bytes extraData; }",
+  "function sell(SpendPermission permission, address pool) returns (uint256 proceeds)",
+  "event Sold(address indexed account, address indexed stock, uint256 units, uint256 proceeds)",
+  "error IsPaused()", "error BadPermission()", "error BadAmount()", "error PoolNotAllowed(address pool)", "error WrongPool(address pool)",
+  "error ShortTransfer()", "error PartialFill(uint256 paid, uint256 asked)", "error Slippage(uint256 out, uint256 minOut)", "error NoFeed(address pool)", "error BadFeed(address feed)",
+]);
 export const agentsAbi = parseAbi([
   "function setAgent(address agent, uint8 rights)",
   "function rightsOf(address account, address agent) view returns (uint8)",

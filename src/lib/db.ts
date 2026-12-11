@@ -180,6 +180,11 @@ export function getDb() {
     db.exec(MIGRATIONS[v]);
     db.exec(`PRAGMA user_version = ${v + 1}`);
   }
+  // Sell orders a wallet signed (NestSeller). ponytail: created here rather than as a numbered migration, because the
+  // live branch and the BLS branch number their migrations differently; fold it into the list once they merge.
+  db.exec(`CREATE TABLE IF NOT EXISTS sales (hash TEXT PRIMARY KEY, account TEXT NOT NULL, ticker TEXT NOT NULL, units INTEGER NOT NULL,
+    min_usdc INTEGER NOT NULL, permission TEXT NOT NULL, signature TEXT NOT NULL, status TEXT NOT NULL, approved_tx TEXT, tx_hash TEXT,
+    nonce INTEGER, proceeds INTEGER, reason TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`);
   // Our own wallets are flagged every time the database opens, so one added to TEAM_ACCOUNTS after it first signed
   // in is still kept out of the outside-user numbers on /proof.
   for (const a of (process.env.TEAM_ACCOUNTS ?? "").toLowerCase().split(",").filter(Boolean)) db.prepare("UPDATE accounts SET team = 1 WHERE address = ?").run(a.trim());

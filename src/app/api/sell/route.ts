@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
-import { concat, decodeErrorResult, decodeFunctionResult, encodeFunctionData, isAddress, parseAbi, toHex, type Hex } from "viem";
-import { builderSuffix, erc20Abi, publicClient, USDC } from "@/lib/chain";
+import { concat, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, isAddress, parseAbi, toHex, type Hex } from "viem";
+import { randomBytes } from "node:crypto";
+import { builderSuffix, erc20Abi, publicClient, SELLER, USDC } from "@/lib/chain";
 import { POOLS } from "@/lib/pools";
 import { STOCKS } from "@/lib/stocks";
 
-// A sale the wallet signs itself: approve Aerodrome's swap router for the shares, then swap them for USDC back to the
-// same wallet. This route only prices it: it rehearses both calls from the wallet on Base's live state and sets the
-// least USDC to accept. Nest never holds the shares or the USDC, and nothing is sent or saved here.
+// Prices a sale and hands back the sell order for the wallet to sign. The sale is rehearsed from the wallet on Base's
+// live state, on the pool Nest sells on, to set the least USDC to accept. The order is a one-time spend permission for
+// NestSeller: exactly these shares, at least that USDC, to this wallet, within the hour. Signing it costs nothing;
+// /api/sell/order takes the signature and Nest's operator carries it out and pays the gas. Nothing is saved here.
 export const dynamic = "force-dynamic";
 
 const SWAP_ROUTER = "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418" as const; // Aerodrome Slipstream SwapRouter for Nest's pools (factory 0x9CB2)
@@ -21,6 +23,8 @@ const abi = parseAbi([
   "error TooLittleReceived()",
 ]);
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const SMALLEST = 500_000n; // $0.50: each sale costs Nest two transactions
+const LIFE = 3600; // an order lapses an hour after it is priced
 
 // ponytail: one process, so the cap lives in memory; it protects the RPC the operator shares.
 let minute = 0, used = 0;
@@ -29,6 +33,7 @@ export async function POST(req: Request) {
   const now = Math.floor(Date.now() / 60_000);
   if (now !== minute) { minute = now; used = 0; }
   if (++used > 30) return fail("Too many requests. Try again in a minute.", 429);
+  if (!SELLER) return fail("Selling from Nest is not switched on yet.", 503);
   const b = (await req.json().catch(() => ({}))) as { account?: string; ticker?: string; share?: number };
   const stock = STOCKS.find((s) => s.ticker === b.ticker), pool = b.ticker ? POOLS[b.ticker] : undefined;
   if (!b.account || !isAddress(b.account)) return fail("Connect your wallet first.");
@@ -69,14 +74,11 @@ export async function POST(req: Request) {
       ? `The pool would pay more than ${band === FRESH_BAND ? "3" : "8"}% under the Chainlink price for this sale. Try a smaller amount or later.`
       : `Base refused this sale in a trial run, so nothing was sent. Try again in a minute.`, 409);
   }
-  // Nest pays the network fee when its paymaster is set (/api/paymaster). Otherwise the wallet pays, and one with too
-  // little ETH is refused before anything is sent: twice the two calls plus a smart-wallet allowance, at twice today's gas price.
-  const sponsored = !!process.env.PAYMASTER_URL;
-  const [eth, gasPrice] = await Promise.all([publicClient.getBalance({ address: account }), publicClient.getGasPrice()]);
-  const gas = block.calls.reduce((n, c) => n + BigInt(c.gasUsed), 0n) + 150_000n;
-  if (!sponsored && eth < gas * gasPrice * 4n) return fail("Your wallet has no ETH on Base for the network fee, so it can't send a sale. Send it a little ETH on Base (a few cents' worth covers several sales), then try again.", 409);
   const quoted = decodeFunctionResult({ abi, functionName: "exactInputSingle", data: sold.returnData });
+  if (quoted < SMALLEST) return fail("Nest sells at least $0.50 at a time. Choose a larger share.");
   const near = (quoted * 99n) / 100n; // 1% under the trial fill, never under the Chainlink floor
   const min = near > floor ? near : floor;
-  return NextResponse.json({ units: Number(units) / 1e8, quoted: Number(quoted) / 1e6, min: Number(min) / 1e6, stale: band === STALE_BAND, sponsored, calls: [approve, swap(min)] });
+  const start = Math.floor(Date.now() / 1000) - 60; // a minute back, for clocks a little ahead of Base
+  const order = { spender: SELLER, token: stock.token, allowance: String(units), start, end: start + 60 + LIFE, salt: `0x${randomBytes(32).toString("hex")}`, extraData: encodeAbiParameters([{ type: "uint256" }], [min]) };
+  return NextResponse.json({ units: Number(units) / 1e8, quoted: Number(quoted) / 1e6, min: Number(min) / 1e6, stale: band === STALE_BAND, order });
 }

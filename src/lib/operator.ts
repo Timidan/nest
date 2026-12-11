@@ -4,7 +4,7 @@
 import { concat, createWalletClient, decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
-import { AGENTS, agentsAbi, BASESCAN, builderSuffix, WIRING, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SPM, spmAbi, USDC } from "./chain.ts";
+import { AGENTS, agentsAbi, BASESCAN, builderSuffix, WIRING, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SELLER, sellerAbi, SPM, spmAbi, USDC } from "./chain.ts";
 import { getDb, stopSelling, weekSpend } from "./db.ts";
 import { POOLS } from "./pools.ts";
 import { holdingsOf } from "./holdings.ts";
@@ -103,7 +103,7 @@ const isLive = (hash: string | null) => !!db.prepare("SELECT 1 FROM permissions 
 // ponytail: one transaction per tick (about four a minute). Give each kind of job its own key if that is ever too slow.
 const nonceAt = (blockTag: "latest" | "pending") => publicClient.getTransactionCount({ address: operator!.address, blockTag });
 // Buys and rebalances sent and not yet settled.
-const sentBuys = () => (db.prepare("SELECT (SELECT COUNT(*) FROM investments WHERE status = 'sent') + (SELECT COUNT(*) FROM rebalances WHERE status = 'sent') AS n").get() as { n: number }).n;
+const sentBuys = () => (db.prepare("SELECT (SELECT COUNT(*) FROM investments WHERE status = 'sent') + (SELECT COUNT(*) FROM rebalances WHERE status = 'sent') + (SELECT COUNT(*) FROM sales WHERE status = 'sent') AS n").get() as { n: number }).n;
 const onItsWay = async () => (await nonceAt("pending")) > (await nonceAt("latest")); // Base's mempool holds something of ours
 /** Counts one more of something today; false once the day's allowance is used. Every transaction is paid by the operator. */
 function withinToday(what: string, most: number) {
@@ -395,7 +395,7 @@ async function trialRun(data: Hex, to: Hex = AGENTS ?? REBALANCER!): Promise<{ o
   const c = block.calls[0];
   if (c.status === "0x1") return { ok: true, returned: c.returnData };
   try {
-    const e = decodeErrorResult({ abi: [...rebalancerAbi, ...agentsAbi], data: c.error?.data ?? c.returnData ?? "0x" });
+    const e = decodeErrorResult({ abi: [...rebalancerAbi, ...agentsAbi, ...sellerAbi], data: c.error?.data ?? c.returnData ?? "0x" });
     return { ok: false, error: e.errorName, args: e.args };
   } catch {
     return { ok: false, error: "an unnamed error" };
@@ -585,6 +585,71 @@ async function rebalances(byAccount: Map<string, Active>) {
   }
 }
 
+type Sale = { hash: Hex; account: Hex; ticker: string; units: number; permission: string; signature: Hex; status: string; approved_tx: Hex | null; tx_hash: Hex | null; nonce: number | null; created_at: number; updated_at: number };
+const saleUpdate = (hash: Hex, fields: Record<string, unknown>) => db.prepare(`UPDATE sales SET ${Object.keys(fields).map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE hash = ?`).run(...(Object.values(fields) as never[]), Date.now(), hash);
+const SALE_WAITS = new Set(["IsPaused", "BadFeed"]); // passing: the order waits, until it lapses
+
+/**
+ * 6d. Carry out one sell order a wallet signed: approve it at Coinbase's permission manager first (alone), then have
+ * NestSeller sell exactly its shares for at least its USDC, to that wallet. The operator pays both transactions.
+ */
+async function sales() {
+  if (!SELLER) return;
+  db.prepare("UPDATE sales SET status = 'skipped', reason = ?, updated_at = ? WHERE status = 'pending' AND json_extract(permission, '$.end') * 1000 < ?")
+    .run("The order lapsed before Nest could carry it out. Nothing was sold.", Date.now(), Date.now() + 30_000);
+  if (wallet) {
+    if (sentBuys() > 0 || (await onItsWay())) return;
+    if ((await publicClient.getBalance({ address: operator!.address })) < MIN_BUY_BALANCE) return;
+  }
+  const s = db.prepare("SELECT * FROM sales WHERE status = 'pending' ORDER BY updated_at LIMIT 1").get() as Sale | undefined;
+  if (!s) return;
+  let sending = false;
+  try {
+    const permission = asStruct(JSON.parse(s.permission));
+    if (!(await publicClient.readContract({ address: SPM, abi: spmAbi, functionName: "isApproved", args: [permission] }))) {
+      const approve = concat([encodeFunctionData({ abi: spmAbi, functionName: "approveWithSignature", args: [permission, s.signature] }), builderSuffix()]);
+      const trial = await trialRun(approve, SPM);
+      if (!trial.ok || !decodeFunctionResult({ abi: spmAbi, functionName: "approveWithSignature", data: trial.returned ?? "0x" }))
+        return void saleUpdate(s.hash, { status: "failed", reason: "Your wallet's signature for this sale no longer checks out. Nothing was sold." });
+      if (!wallet) return void console.log(`[dry run] would approve sell order ${s.hash} for ${s.account}`);
+      if (!withinToday("sends", SENDS_A_DAY)) return;
+      await send(SPM, approve, (hash) => { sending = true; saleUpdate(s.hash, { approved_tx: hash }); });
+      return; // the next tick sells, once Base shows the order approved
+    }
+    const data = concat([encodeFunctionData({ abi: sellerAbi, functionName: "sell", args: [permission, POOLS[s.ticker].pool] }), builderSuffix()]);
+    const trial = await trialRun(data, SELLER);
+    if (!trial.ok) {
+      if (SALE_WAITS.has(trial.error)) return void saleUpdate(s.hash, {}); // to the back of the line
+      return void saleUpdate(s.hash, { status: "failed", reason: trial.error === "Slippage" ? "The pool now pays less than the least you set. Nothing was sold; price the sale again." : `Base refused the sale (${trial.error}). Nothing was sold.` });
+    }
+    if (!wallet) return void console.log(`[dry run] would sell ${s.units / 1e8} ${s.ticker}c for ${s.account}`);
+    if (!withinToday("sends", SENDS_A_DAY)) return;
+    const hash = await send(SELLER, data, (hash, _raw, nonce) => {
+      sending = true;
+      if (!db.prepare("UPDATE sales SET status = 'sent', tx_hash = ?, nonce = ?, updated_at = ? WHERE hash = ? AND status = 'pending'").run(hash, nonce, Date.now(), s.hash).changes) throw new Error("the order closed first; nothing was broadcast");
+    });
+    console.log(`sale sent for ${s.account}: ${BASESCAN}/tx/${hash}`);
+  } catch (e) {
+    console.error(new Date().toISOString(), `sale ${s.hash}:`, e instanceof Error ? e.message : e, sending ? "(it may have reached Base)" : "");
+    if (!sending) saleUpdate(s.hash, {});
+  }
+}
+
+/** Settle sales already sent, from their receipts. One whose nonce went to something else goes back in line: an order runs once on chain whatever happens. */
+async function settleSales() {
+  if (!SELLER || !operatorAddress) return;
+  for (const s of db.prepare("SELECT * FROM sales WHERE status = 'sent'").all() as Sale[]) try {
+    const receipt = await publicClient.getTransactionReceipt({ hash: s.tx_hash! }).catch((e) => { if (e?.name === "TransactionReceiptNotFoundError") return null; throw e; });
+    if (receipt?.status === "success") {
+      const sold = receipt.logs.filter((l) => l.address.toLowerCase() === SELLER!.toLowerCase()).map((l) => { try { return decodeEventLog({ abi: sellerAbi, data: l.data, topics: l.topics }); } catch { return null; } }).find((e) => e?.eventName === "Sold");
+      saleUpdate(s.hash, { status: "done", proceeds: sold ? Number((sold.args as { proceeds: bigint }).proceeds) : null, reason: null });
+    } else if (receipt) saleUpdate(s.hash, { status: "failed", reason: "Base refused the sale. Nothing was sold." });
+    else if (s.nonce !== null && (await publicClient.getTransactionCount({ address: operatorAddress })) > s.nonce) saleUpdate(s.hash, { status: "pending", tx_hash: null, nonce: null });
+  } catch (e) {
+    console.error(new Date().toISOString(), `settle sale ${s.hash}:`, e instanceof Error ? e.message : e);
+  }
+}
+
 /** What each leg delivered, from the router's Invested events. */
 function delivered(logs: readonly { address: Hex; topics: readonly Hex[]; data: Hex }[]) {
   return JSON.stringify(logs.filter((l) => l.address.toLowerCase() === ROUTER?.toLowerCase()).flatMap((l) => {
@@ -602,7 +667,7 @@ export async function tick() {
   const byAccount = new Map(accounts.map((a) => [a.address, a]));
   // Each stage stands alone: Base failing one of them must not hold up the others. Cancelling permissions comes before
   // any new buy, so a turn-off is on chain before the operator spends again.
-  const stages: [string, () => Promise<unknown>][] = [["scan", () => scan(accounts)], ["settle", settle], ["settle rebalances", settleRebalances], ["unstick", unstick], ["revoke", revokes], ["plan", () => plan(byAccount)], ["execute", () => execute(byAccount)], ["rebalance", () => rebalances(byAccount)]];
+  const stages: [string, () => Promise<unknown>][] = [["scan", () => scan(accounts)], ["settle", settle], ["settle rebalances", settleRebalances], ["settle sales", settleSales], ["unstick", unstick], ["revoke", revokes], ["plan", () => plan(byAccount)], ["execute", () => execute(byAccount)], ["sell", sales], ["rebalance", () => rebalances(byAccount)]];
   for (const [name, stage] of stages) try { await stage(); } catch (e) { console.error(new Date().toISOString(), `${name}:`, e instanceof Error ? e.message : e); }
 }
 
