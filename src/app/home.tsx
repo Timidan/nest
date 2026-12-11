@@ -51,15 +51,17 @@ const openOutside = async () => {
 };
 class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
 // Several calls signed at once by the user's own wallet (EIP-5792), all or none; resolves once Base confirms them.
-async function sendCalls(from: string, calls: { to: string; data: string }[]) {
+// With `sponsored`, Nest's paymaster pays the network fee (/api/paymaster).
+async function sendCalls(from: string, calls: { to: string; data: string }[], sponsored: boolean) {
   const p = await provider();
-  const sent = (await p.request({ method: "wallet_sendCalls", params: [{ version: "2.0.0", chainId: "0x2105", from, atomicRequired: true, calls: calls.map((c) => ({ ...c, value: "0x0" })) }] })) as string | { id: string };
+  const capabilities = sponsored ? { paymasterService: { url: `${location.origin}/api/paymaster` } } : undefined;
+  const sent = (await p.request({ method: "wallet_sendCalls", params: [{ version: "2.0.0", chainId: "0x2105", from, atomicRequired: true, calls: calls.map((c) => ({ ...c, value: "0x0" })), capabilities }] })) as string | { id: string };
   const id = typeof sent === "string" ? sent : sent.id;
   for (let i = 0; i < 90; i++) {
     const s = (await p.request({ method: "wallet_getCallsStatus", params: [id] })) as { status: number };
     if (s.status === 200) return;
     if (s.status >= 500) throw new Said("Base undid the sale, so your shares stayed in your wallet. The price likely moved; try again.");
-    if (s.status >= 400) throw new Said("Your wallet did not send the sale, so nothing changed. Check it has a little ETH on Base for the fee, then try again.");
+    if (s.status >= 400) throw new Said("Your wallet did not send the sale, so nothing changed. Try again in a minute.");
     await new Promise((r) => setTimeout(r, 2000));
   }
   throw new Said("The sale is still waiting on Base. Reload in a minute to see it.");
@@ -427,7 +429,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <div className="tabpane" data-tab="stocks">
           {view && view.holdings.length > 0
               ? <Holdings rows={view.holdings} market={pulse?.prices} targets={on ? ruleTargets(view.rule!) : undefined} selling={on ? view.selling : undefined} onSelling={selling}
-                  sell={account ? { account, send: (calls) => sendCalls(account, calls), onSold: () => load(account) } : undefined} />
+                  sell={account ? { account, send: (calls, sponsored) => sendCalls(account, calls, sponsored), onSold: () => load(account) } : undefined} />
               : <section className="panel"><div className="panel-head"><h2 className="t-title">Your stocks</h2></div>
                 {view ? (
                   <div className="empty">

@@ -18,8 +18,8 @@ const when = (t: number, r: Range) => new Date(t).toLocaleString("en-US", r === 
 export type Position = { ticker: string; units: number; paid?: number | null; now?: number | null };
 export type Market = { ticker: string; price: number | null; ref: number | null };
 /** Selling from the signed-in wallet: `send` asks the wallet to sign the calls and resolves once Base confirms them. */
-export type Sell = { account: string; send: (calls: { to: string; data: string }[]) => Promise<void>; onSold: () => void };
-type Quote = { units: number; quoted: number; min: number; stale: boolean; calls: { to: string; data: string }[] };
+export type Sell = { account: string; send: (calls: { to: string; data: string }[], sponsored: boolean) => Promise<void>; onSold: () => void };
+type Quote = { units: number; quoted: number; min: number; stale: boolean; sponsored: boolean; calls: { to: string; data: string }[] };
 
 export function StockSheet({ position, market, onClose, sell }: { position: Position | null; market?: Market; onClose: () => void; sell?: Sell }) {
   const [range, setRange] = useState<Range>("1d");
@@ -88,7 +88,7 @@ function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone:
     if (!q) return;
     setBusy(true);
     try {
-      await sell.send(q.calls);
+      await sell.send(q.calls, q.sponsored);
       toast(`Sold ${q.units.toFixed(5)} ${ticker}c. The USDC is in your wallet.`);
       sell.onSold(); onDone();
     } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
@@ -100,7 +100,7 @@ function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone:
         {([[25, "25%"], [50, "Half"], [100, "All"]] as const).map(([n, label]) => <button key={n} aria-pressed={share === n} onClick={() => setShare(n)} disabled={busy}>{label}</button>)}
       </div>
       {share && (typeof quote === "string" ? <p className="t-body-sm sell-error" role="alert">{quote}</p>
-        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
+        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.sponsored ? " Nest pays the network fee." : ""}{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
       {q && <button className="btn btn-secondary" onClick={go} disabled={busy}>{busy ? <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />Waiting for your wallet…</> : `Sell ${share === 100 ? "all" : `${share}%`} for USDC`}</button>}
     </section>
   );
