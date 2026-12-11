@@ -58,7 +58,8 @@ async function sendCalls(from: string, calls: { to: string; data: string }[]) {
   for (let i = 0; i < 90; i++) {
     const s = (await p.request({ method: "wallet_getCallsStatus", params: [id] })) as { status: number };
     if (s.status === 200) return;
-    if (s.status >= 400) throw new Said("Base undid the sale, so your shares stayed in your wallet. The price likely moved; try again.");
+    if (s.status >= 500) throw new Said("Base undid the sale, so your shares stayed in your wallet. The price likely moved; try again.");
+    if (s.status >= 400) throw new Said("Your wallet did not send the sale, so nothing changed. Check it has a little ETH on Base for the fee, then try again.");
     await new Promise((r) => setTimeout(r, 2000));
   }
   throw new Said("The sale is still waiting on Base. Reload in a minute to see it.");

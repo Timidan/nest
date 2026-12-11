@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   const [block] = (await publicClient.request({
     method: "eth_simulateV1" as never,
     params: [{ blockStateCalls: [{ calls: [approve, swap(floor)].map((c) => ({ from: account, ...c, gas: toHex(2_000_000) })) }], validation: false }, "latest"] as never,
-  })) as { calls: { status: Hex; returnData: Hex; error?: { data?: Hex } }[] }[];
+  })) as { calls: { status: Hex; gasUsed: Hex; returnData: Hex; error?: { data?: Hex } }[] }[];
   const sold = block.calls[1];
   if (block.calls[0].status !== "0x1" || sold.status !== "0x1") {
     let name = "";
@@ -69,6 +69,11 @@ export async function POST(req: Request) {
       ? `The pool would pay more than ${band === FRESH_BAND ? "3" : "8"}% under the Chainlink price for this sale. Try a smaller amount or later.`
       : `Base refused this sale in a trial run, so nothing was sent. Try again in a minute.`, 409);
   }
+  // The wallet pays its own network fee: Nest sponsors no gas, and a wallet with too little ETH is refused before
+  // anything is sent. Twice the two calls plus a smart-wallet allowance, at twice today's gas price.
+  const [eth, gasPrice] = await Promise.all([publicClient.getBalance({ address: account }), publicClient.getGasPrice()]);
+  const gas = block.calls.reduce((n, c) => n + BigInt(c.gasUsed), 0n) + 150_000n;
+  if (eth < gas * gasPrice * 4n) return fail("Your wallet has no ETH on Base for the network fee, so it can't send a sale. Send it a little ETH on Base (a few cents' worth covers several sales), then try again.", 409);
   const quoted = decodeFunctionResult({ abi, functionName: "exactInputSingle", data: sold.returnData });
   const near = (quoted * 99n) / 100n; // 1% under the trial fill, never under the Chainlink floor
   const min = near > floor ? near : floor;
