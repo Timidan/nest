@@ -22,6 +22,8 @@ services:
     container_name: nest-web
     restart: unless-stopped
     env_file: .env
+    environment:
+      SELLER: ${SELLER:-0xC629c00487BaC0B7D33C65846d1f1Bf9111835b3} # NestSeller (contracts/script/DeploySeller.s.sol), public
     volumes:
       - ./data:/app/data
     networks: [public_proxy]
@@ -38,6 +40,8 @@ services:
       - path: operator.env
         required: false
     depends_on: [web]
+    environment:
+      SELLER: ${SELLER:-0xC629c00487BaC0B7D33C65846d1f1Bf9111835b3}
     volumes:
       - ./data:/app/data
     networks: [public_proxy]
