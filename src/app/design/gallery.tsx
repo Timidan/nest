@@ -83,7 +83,7 @@ const EXAMPLE_HOLDINGS = [
   { ticker: "AAPL", units: 0.2051, paid: 48, now: 48.95 },
 ];
 
-// Sealed nests: locked (no rule yet), sealed, and cracking open; Replay runs the crack again.
+// Eggs: locked (no rule yet), whole, and cracking open; Replay runs the crack again.
 function SealedNests() {
   const [n, setN] = useState(0), [open, setOpen] = useState(true);
   const replay = () => { setOpen(false); setN((x) => x + 1); window.setTimeout(() => setOpen(true), 400); };

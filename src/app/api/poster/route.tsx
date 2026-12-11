@@ -7,21 +7,18 @@ import { getDb } from "@/lib/db";
 import { WEIGHT_DEFAULT } from "@/lib/rules";
 
 // The poster a gift's opener saves and shares: they claimed USDC and their rule turned it into stock tokens (their own
-// picks and split, read from their saved rule with ?account=; a sample mix without it), every sealed nest drawn with the
-// opened ones faded, four steps as pictures, and the site. No gift amount: nests stay a surprise.
+// picks and split, read from their saved rule with ?account=; a sample mix without it), every egg drawn with the
+// opened ones faded, four steps as pictures, and the site. No gift amount: eggs stay a surprise.
 export const dynamic = "force-dynamic";
 const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99", SURFACE = "#f6f1e6", BLUE = "#0000ff", FADED = "#d8d0bf";
 const png = async (t: string) => `data:image/png;base64,${(await readFile(join(process.cwd(), "public/tokens", `${t}.png`))).toString("base64")}`;
 
-/** A small sealed nest: a pod of wound reeds with its olive seal; cracked ones are a faded, empty ring. */
+const EGG = "M50 5C65 5 76 28 76 43C76 58 64 66 50 66C36 66 24 58 24 43C24 28 35 5 50 5Z", SHELL = "#f4ecd9";
+/** A small egg: whole ones cream with olive specks; cracked ones faded and open at the top. */
 const Box = ({ size, opened }: { size: number; opened?: boolean }) => (
-  <svg width={size} height={size} viewBox="0 0 40 40">
-    {opened ? <circle cx="20" cy="20" r="14" fill="none" stroke={FADED} strokeWidth="2.5" strokeDasharray="4 4" /> : <>
-      <circle cx="20" cy="20" r="14" fill={PAPER} stroke={INK} strokeWidth="2.5" />
-      <ellipse cx="20" cy="20" rx="14" ry="5" fill="none" stroke={OLIVE} strokeWidth="2" transform="rotate(30 20 20)" />
-      <ellipse cx="20" cy="20" rx="14" ry="6" fill="none" stroke={INK} strokeWidth="1.5" transform="rotate(-40 20 20)" />
-      <circle cx="20" cy="20" r="4.5" fill={OLIVE} stroke={INK} strokeWidth="1.5" />
-    </>}
+  <svg width={size} height={size} viewBox="0 0 100 100">
+    {opened ? <path d="M24 43C24 58 36 66 50 66C64 66 76 58 76 43L70 38L64 44L57 37L50 44L43 37L36 44L30 38Z" fill="none" stroke={FADED} strokeWidth="6" strokeLinejoin="round" />
+      : <><path d={EGG} fill={SHELL} stroke={INK} strokeWidth="6" /><circle cx="40" cy="30" r="5" fill={OLIVE} /><circle cx="60" cy="48" r="4" fill={OLIVE} /></>}
   </svg>
 );
 
@@ -63,25 +60,28 @@ export async function GET(req: Request) {
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", marginTop: 36, fontSize: 88, lineHeight: 1.0, letterSpacing: -3, fontWeight: 800 }}>
-          <div>I just claimed USDC</div>
-          <div>from Nest.</div>
+          <div>I cracked an egg</div>
+          <div>for my nest.</div>
           <div style={{ color: OLIVE }}>It turned into stocks.</div>
         </div>
 
-        {/* The moment: the cracked nest, then USDC becoming the opener's own picks, with their split. */}
+        {/* The moment: the cracked egg, then USDC becoming the opener's own picks, with their split. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34, padding: "18px 32px", border: `2px solid ${LINE}`, background: SURFACE }}>
           <svg width="300" height="220" viewBox="0 0 300 220">
-            {/* Reeds unwinding off the cracked pod, the bowl, and the USDC that was inside, resting on it. */}
-            <path d="M70 92 C40 70 30 30 62 18" fill="none" stroke={OLIVE} strokeWidth="6" strokeLinecap="round" />
-            <path d="M232 96 C266 70 270 34 236 14" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
-            <path d="M84 66 C70 44 84 24 104 22" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
-            <path d="M214 62 C236 46 230 24 208 20" fill="none" stroke={OLIVE} strokeWidth="5" strokeLinecap="round" />
-            <g transform="translate(46 34) scale(2.08)">
+            {/* The egg cracked in the nest: rays, the top shell flying off, shards, and the USDC that was inside. */}
+            {Array.from({ length: 12 }, (_, i) => { const t = (i / 12) * Math.PI * 2; return <line key={i} x1={150 + Math.cos(t) * 74} y1={74 + Math.sin(t) * 62} x2={150 + Math.cos(t) * (i % 2 ? 90 : 102)} y2={74 + Math.sin(t) * (i % 2 ? 76 : 86)} stroke={i % 3 ? INK : OLIVE} strokeWidth={i % 3 ? 4 : 6} strokeLinecap="round" />; })}
+            <g transform="translate(46 30) scale(2.08)">
               <path d={BASE_D} fill={INK} />
+              <path d="M24 43C24 58 36 66 50 66C64 66 76 58 76 43L70 38L64 44L57 37L50 44L43 37L36 44L30 38Z" fill={SHELL} stroke={INK} strokeWidth="2.6" strokeLinejoin="round" />
+              <circle cx="38" cy="54" r="2" fill={OLIVE} />
               <path d={RIM_D} fill={INK} />
             </g>
-            <circle cx="150" cy="66" r="40" fill={PAPER} stroke={INK} strokeWidth="5" />
-            <image href={usdc} x="114" y="30" width="72" height="72" />
+            <g transform="translate(222 4) rotate(28 30 20)"><path d="M6 34C6 18 18 4 30 4C42 4 54 18 54 34L47 29L40 35L33 28L26 35L19 28L12 34Z" fill={SHELL} stroke={INK} strokeWidth="4" strokeLinejoin="round" /></g>
+            <path d="M62 30l10-6l5 11z" fill={SHELL} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+            <path d="M74 112l9-3l1 10z" fill={SHELL} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+            <path d="M226 104l8 2l-5 8z" fill={SHELL} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+            <circle cx="150" cy="70" r="36" fill={PAPER} stroke={INK} strokeWidth="5" />
+            <image href={usdc} x="118" y="38" width="64" height="64" />
           </svg>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
@@ -103,14 +103,14 @@ export async function GET(req: Request) {
           </div>
         </div>
 
-        {/* Every sealed nest: the cracked ones faded. */}
+        {/* Every egg: the cracked ones faded. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34 }}>
           <div style={{ display: "flex", flexWrap: "wrap", width: 640, gap: 4 }}>
             {(boxes.length ? boxes : Array.from({ length: 30 }, () => ({ status: "sealed" }))).map((b, i) => <Box key={i} size={38} opened={b.status !== "sealed"} />)}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <div style={{ fontSize: 96, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>{String(boxes.length ? left : 30)}</div>
-            <div style={{ fontSize: 30, color: MUTED }}>{`of ${boxes.length || 30} sealed nests left`}</div>
+            <div style={{ fontSize: 30, color: MUTED }}>{`of ${boxes.length || 30} eggs left`}</div>
           </div>
         </div>
 

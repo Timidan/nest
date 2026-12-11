@@ -947,7 +947,7 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .ge-count { display: grid; justify-items: end; }
 .ge-left { font: var(--fig-weight) clamp(64px, 8vw, 104px)/0.95 var(--f-fig-stack); letter-spacing: var(--fig-track); font-variant-numeric: tabular-nums; }
 .ge-boxes { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 4px; }
-.ge-boxes span { aspect-ratio: 1; border-radius: 50%; background: repeating-linear-gradient(60deg, var(--accent) 0 2px, transparent 2px 4px), repeating-linear-gradient(-60deg, var(--accent-ink) 0 1px, transparent 1px 4px), var(--bg); border: 1.5px solid var(--accent-ink); transition: background 400ms var(--ease-out), border-color 400ms var(--ease-out); }
+.ge-boxes span { aspect-ratio: 4 / 5; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: radial-gradient(circle at 32% 62%, var(--accent) 0 9%, transparent 10%), radial-gradient(circle at 66% 40%, var(--accent) 0 7%, transparent 8%), var(--bg); border: 1.5px solid var(--ink); transition: background 400ms var(--ease-out), border-color 400ms var(--ease-out); }
 .ge-boxes span[data-open] { background: transparent; border-color: var(--border-vis); }
 .ge-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 12px; }
 .ge-feed li { display: grid; grid-template-columns: 16px auto 1fr auto; align-items: center; gap: 10px; font: 400 14px/1.3 var(--f-mono-stack); white-space: nowrap; }
@@ -972,29 +972,39 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
   .ge-who { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ---- sealed nests (gift boxes in the code): a pod of wound reeds in Nest's bowl ---- */
+/* ---- eggs (gift boxes in the code): crack an egg for your nest ---- */
 .gift-box { overflow: visible; transition: filter 400ms var(--ease-out); }
 .gift-box[data-locked] { filter: blur(3px) grayscale(0.6); opacity: 0.8; } /* still locked: the rule (and Telegram) open it */
 .gift-box .nest-bowl { fill: var(--ink); }
-.gift-box .pod-body { fill: var(--bg); }
-.gift-box .pod-strand { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-dasharray: 1; stroke-dashoffset: 0; }
-.gift-box .pod-strand.olive { stroke: var(--accent); stroke-width: 2.6; }
-.gift-box .pod-edge { stroke-width: 2.6; }
-.gift-box .seal-wax { fill: var(--accent); stroke: var(--ink); stroke-width: 1.6; }
-.gift-box .seal-mark { fill: var(--bg); }
+.gift-box .egg-shell { fill: #f4ecd9; stroke: #1f1b14; stroke-width: 2.6; stroke-linejoin: round; } /* an egg looks like an egg in either theme */
+.gift-box .speck { fill: var(--accent); }
+.gift-box .egg-crack, .gift-box .egg-hair { fill: none; stroke: #1f1b14; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.gift-box .egg-rays line { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; }
+.gift-box .egg-rays line.olive { stroke: var(--accent); stroke-width: 3.4; }
+.gift-box .egg-shards path { fill: #f4ecd9; stroke: #1f1b14; stroke-width: 1.4; stroke-linejoin: round; }
 .gift-box .coin-rim { fill: var(--bg); stroke: var(--ink); stroke-width: 1.6; }
-.gift-box .nest-coin, .gift-box .pod-seal { transform-box: view-box; transform-origin: 50px 31px; }
-.gift-box .nest-coin { transform: translateY(20px) scale(0.5); opacity: 0; }
-/* Cracking, in order: the seal splits and falls (0 to 0.5 s), the reeds unwind one by one (0.3 to 1.4 s), the pod
-   empties, the coin rises out of the bowl (1.1 to 1.8 s). Every [data-open] value is also the resting end state. */
-.gift-box[data-open] .pod-seal { transform: translate(calc(var(--dir) * 14px), 26px) rotate(calc(var(--dir) * 38deg)); opacity: 0; animation: seal-split 520ms cubic-bezier(0.5, 0, 0.75, 0) both; }
-.gift-box[data-open] .pod-strand { stroke-dashoffset: -1; opacity: 0; animation: reed-unwind 520ms cubic-bezier(0.55, 0, 0.45, 1) calc(300ms + var(--i) * 90ms) both; }
-.gift-box[data-open] .pod-body { opacity: 0; animation: pod-empty 320ms var(--ease-out) 1050ms both; }
-.gift-box[data-open] .nest-coin { transform: none; opacity: 1; animation: coin-rise 680ms cubic-bezier(0.3, 1.5, 0.5, 1) 1100ms both; }
-@keyframes seal-split { from { transform: none; opacity: 1; } 30% { transform: scale(1.12); opacity: 1; } }
-@keyframes reed-unwind { from { stroke-dashoffset: 0; opacity: 1; } 85% { opacity: 1; } }
-@keyframes pod-empty { from { opacity: 1; } }
-@keyframes coin-rise { from { transform: translateY(20px) scale(0.5); opacity: 0; } }
+.gift-box .egg-rock, .gift-box .egg-top, .gift-box .egg-coin, .gift-box .egg-rays, .gift-box .egg-shards path { transform-box: view-box; }
+.gift-box .egg-rock { transform-origin: 50px 64px; }
+.gift-box .egg-top { transform-origin: 50px 33px; }
+.gift-box .egg-coin { transform-origin: 50px 27px; transform: translateY(22px) scale(0.4); opacity: 0; }
+.gift-box .egg-rays { transform-origin: 50px 30px; opacity: 0; }
+.gift-box .egg-shards path { transform-origin: 54px 33px; opacity: 0; }
+/* Cracking, 2.4 s: the egg rocks, harder each time, while the crack and its hairlines spread (0 to 1 s); it bursts at
+   1 s: the top spins off, shards scatter, rays snap out and fade; the coin flips up out of the shell and lands (1.05
+   to 2.1 s). Every [data-open] value is also the resting end state. */
+.gift-box[data-open] .egg-rock { animation: egg-rock 1000ms cubic-bezier(0.4, 0, 0.6, 1) both; }
+.gift-box[data-open] .egg-crack { stroke-dashoffset: 0; animation: egg-crack-draw 700ms var(--ease-out) 250ms both; }
+.gift-box[data-open] .egg-hair { stroke-dashoffset: 0; animation: egg-crack-draw 300ms var(--ease-out) 750ms both; }
+.gift-box[data-open] .egg-top { transform: translate(-30px, -62px) rotate(-200deg) scale(0.7); opacity: 0; animation: egg-top-off 900ms cubic-bezier(0.2, 0.7, 0.3, 1) 1000ms both; }
+.gift-box[data-open] .egg-shards path { transform: translate(var(--x), var(--y)) rotate(var(--turn)) scale(0.6); opacity: 0; animation: egg-shard 800ms cubic-bezier(0.1, 0.7, 0.3, 1) 1000ms forwards; } /* hidden until the burst */
+.gift-box[data-open] .egg-rays { opacity: 0; animation: egg-rays 700ms cubic-bezier(0.1, 0.8, 0.3, 1) 1000ms forwards; }
+.gift-box[data-open] .egg-coin { transform: none; opacity: 1; animation: egg-coin 1050ms cubic-bezier(0.3, 1.4, 0.5, 1) 1050ms both; }
+@keyframes egg-rock { 0% { transform: none; } 14% { transform: rotate(-4deg); } 28% { transform: rotate(5deg); } 44% { transform: rotate(-8deg); } 60% { transform: rotate(10deg); } 74% { transform: rotate(-11deg) translateY(-1px); } 86% { transform: rotate(6deg) scale(1.04, 0.96); } 100% { transform: none; } }
+@keyframes egg-crack-draw { from { stroke-dashoffset: 1; } }
+@keyframes egg-top-off { from { transform: none; opacity: 1; } 30% { opacity: 1; } }
+@keyframes egg-shard { from { transform: none; opacity: 1; } 60% { opacity: 1; } }
+@keyframes egg-rays { from { transform: scale(0.5); opacity: 1; } 40% { opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+@keyframes egg-coin { 0% { transform: translateY(22px) scale(0.4, 0.4); opacity: 0; } 15% { opacity: 1; } 35% { transform: translateY(-10px) scale(-1, 1); } 55% { transform: translateY(-14px) scale(1, 1); } 75% { transform: translateY(-6px) scale(-1, 1); } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .gift-box[data-open] * { animation: none !important; } }
 .gift-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; padding: 14px 20px; border: 1px solid var(--border-vis); background: var(--bg); }
 .gift-card > div { display: grid; gap: 2px; }
