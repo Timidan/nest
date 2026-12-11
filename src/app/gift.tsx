@@ -3,7 +3,7 @@
 // Sealed nests (gift boxes in the code and database), in the app: the card every new wallet sees, the Claim button
 // under the address, and the claim modal: the rule, Telegram (one gift per Telegram account, and what the bot can and
 // cannot do), where the gift goes, then the egg cracking open. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Egg, EggCrack, ShieldCheck, XLogo } from "@phosphor-icons/react";
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASE_D, RIM_D } from "./mark-animation";
@@ -26,18 +26,47 @@ function shareText(amount: number, invest: number, picks: string[]) {
 }
 const intent = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(QUOTED)}`;
 
+// The pod's strands: ellipses through its middle at different turns, like reeds wound into a ball. Olive ones are the
+// payments the logo winds into its bowl; the rest are ink. [turn in degrees, half-height, olive?]
+const STRANDS: [number, number, boolean][] = [[0, 9, false], [28, 13, true], [58, 7, false], [90, 11, false], [118, 14, true], [148, 8, false], [74, 18, false], [-16, 16, true]];
+
 /**
- * A sealed nest: Nest's bowl (the logo's two strokes) holding an egg sealed across its crack. Opening it wobbles the
- * egg, the seal goes and the top shell lifts off. It is blurred while it is still locked.
+ * A sealed nest: a pod of wound reeds resting in Nest's bowl (the logo's two strokes), closed with a wax seal stamped
+ * with the bowl. Cracking it: the seal splits and falls, the reeds unwind one by one (the logo's winding, run
+ * backwards), and a USDC coin rises out of the bowl. Blurred while still locked. The end state holds without motion.
  */
 export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
+  const id = "n" + useId().replace(/[^a-z0-9]/gi, "");
   return (
     <svg className="gift-box" data-open={open || undefined} data-locked={locked || undefined} width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <path className="egg" d="M29 31 L36 25 L43 32 L50 25 L57 32 L64 25 L71 31 A21 27 0 0 1 29 31 Z" />
-      <path className="egg egg-top" d="M29 31 A21 27 0 0 1 71 31 L64 25 L57 32 L50 25 L43 32 L36 25 Z" />
-      <circle className="egg-seal" cx="50" cy="29" r="7" />
+      <defs>
+        <clipPath id={`${id}p`}><circle cx="50" cy="38" r="27" /></clipPath>
+        <clipPath id={`${id}l`}><rect x="0" y="0" width="50" height="100" /></clipPath>
+        <clipPath id={`${id}r`}><rect x="50" y="0" width="50" height="100" /></clipPath>
+        <clipPath id={`${id}c`}><circle cx="50" cy="29" r="14" /></clipPath>
+      </defs>
       <path className="nest-bowl" d={BASE_D} />
+      <g className="nest-coin">
+        <circle cx="50" cy="29" r="15.5" className="coin-rim" />
+        <image href="/tokens/USDC.png" x="36" y="15" width="28" height="28" clipPath={`url(#${id}c)`} />
+      </g>
+      <g className="pod">
+        <circle className="pod-body" cx="50" cy="38" r="27" />
+        <g clipPath={`url(#${id}p)`}>
+          {STRANDS.map(([turn, ry, olive], i) => (
+            <ellipse key={i} className={`pod-strand${olive ? " olive" : ""}`} style={{ "--i": i } as React.CSSProperties} cx="50" cy="38" rx="30" ry={ry} transform={`rotate(${turn} 50 38)`} pathLength={1} />
+          ))}
+        </g>
+        <circle className="pod-strand pod-edge" style={{ "--i": STRANDS.length } as React.CSSProperties} cx="50" cy="38" r="27" pathLength={1} />
+      </g>
       <path className="nest-bowl" d={RIM_D} />
+      {[["l", -1], ["r", 1]].map(([side, dir]) => (
+        <g key={side} className="pod-seal" style={{ "--dir": dir } as React.CSSProperties} clipPath={`url(#${id}${side})`}>
+          <circle cx="50" cy="31" r="9" className="seal-wax" />
+          <path d={BASE_D} className="seal-mark" transform="translate(43.2 24) scale(0.136)" />
+          <path d={RIM_D} className="seal-mark" transform="translate(43.2 24) scale(0.136)" />
+        </g>
+      ))}
     </svg>
   );
 }

@@ -13,12 +13,15 @@ export const dynamic = "force-dynamic";
 const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99", SURFACE = "#f6f1e6", BLUE = "#0000ff", FADED = "#d8d0bf";
 const png = async (t: string) => `data:image/png;base64,${(await readFile(join(process.cwd(), "public/tokens", `${t}.png`))).toString("base64")}`;
 
-/** A small sealed nest: an egg sealed across its crack, in ink with the olive seal; cracked ones are faded and open. */
+/** A small sealed nest: a pod of wound reeds with its olive seal; cracked ones are a faded, empty ring. */
 const Box = ({ size, opened }: { size: number; opened?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 40 40">
-    <ellipse cx="20" cy="21" rx="12" ry="15" fill={PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
-    {opened ? <path d="M9 19 L13 16 L17 20 L21 16 L25 20 L29 16 L31 19" fill="none" stroke={FADED} strokeWidth="2.5" />
-      : <circle cx="20" cy="20" r="4" fill={OLIVE} stroke={INK} strokeWidth="2" />}
+    {opened ? <circle cx="20" cy="20" r="14" fill="none" stroke={FADED} strokeWidth="2.5" strokeDasharray="4 4" /> : <>
+      <circle cx="20" cy="20" r="14" fill={PAPER} stroke={INK} strokeWidth="2.5" />
+      <ellipse cx="20" cy="20" rx="14" ry="5" fill="none" stroke={OLIVE} strokeWidth="2" transform="rotate(30 20 20)" />
+      <ellipse cx="20" cy="20" rx="14" ry="6" fill="none" stroke={INK} strokeWidth="1.5" transform="rotate(-40 20 20)" />
+      <circle cx="20" cy="20" r="4.5" fill={OLIVE} stroke={INK} strokeWidth="1.5" />
+    </>}
   </svg>
 );
 
@@ -68,12 +71,17 @@ export async function GET(req: Request) {
         {/* The moment: the cracked nest, then USDC becoming the opener's own picks, with their split. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34, padding: "18px 32px", border: `2px solid ${LINE}`, background: SURFACE }}>
           <svg width="300" height="220" viewBox="0 0 300 220">
-            <g transform="translate(50 38) scale(2)">
-              <path d="M29 31 L36 25 L43 32 L50 25 L57 32 L64 25 L71 31 A21 27 0 0 1 29 31 Z" fill={PAPER} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+            {/* Reeds unwinding off the cracked pod, the bowl, and the USDC that was inside, resting on it. */}
+            <path d="M70 92 C40 70 30 30 62 18" fill="none" stroke={OLIVE} strokeWidth="6" strokeLinecap="round" />
+            <path d="M232 96 C266 70 270 34 236 14" fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+            <path d="M84 66 C70 44 84 24 104 22" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+            <path d="M214 62 C236 46 230 24 208 20" fill="none" stroke={OLIVE} strokeWidth="5" strokeLinecap="round" />
+            <g transform="translate(46 34) scale(2.08)">
               <path d={BASE_D} fill={INK} />
               <path d={RIM_D} fill={INK} />
-              <path d="M29 31 A21 27 0 0 1 71 31 L64 25 L57 32 L50 25 L43 32 L36 25 Z" transform="translate(-4 -14) rotate(-22 29 31)" fill={PAPER} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
             </g>
+            <circle cx="150" cy="66" r="40" fill={PAPER} stroke={INK} strokeWidth="5" />
+            <image href={usdc} x="114" y="30" width="72" height="72" />
           </svg>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
