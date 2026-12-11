@@ -7,18 +7,18 @@ import { getDb } from "@/lib/db";
 import { WEIGHT_DEFAULT } from "@/lib/rules";
 
 // The poster a gift's opener saves and shares: they claimed USDC and their rule turned it into stock tokens (their own
-// picks and split, read from their saved rule with ?account=; a sample mix without it), every gift box drawn with the
-// opened ones faded, four steps as pictures, and the site. No gift amount: boxes stay a surprise.
+// picks and split, read from their saved rule with ?account=; a sample mix without it), every sealed nest drawn with the
+// opened ones faded, four steps as pictures, and the site. No gift amount: nests stay a surprise.
 export const dynamic = "force-dynamic";
 const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99", SURFACE = "#f6f1e6", BLUE = "#0000ff", FADED = "#d8d0bf";
 const png = async (t: string) => `data:image/png;base64,${(await readFile(join(process.cwd(), "public/tokens", `${t}.png`))).toString("base64")}`;
 
-/** A small gift box: open boxes are faded, sealed ones in ink with the olive ribbon. */
+/** A small sealed nest: an egg sealed across its crack, in ink with the olive seal; cracked ones are faded and open. */
 const Box = ({ size, opened }: { size: number; opened?: boolean }) => (
   <svg width={size} height={size} viewBox="0 0 40 40">
-    <rect x="5" y="13" width="30" height="7" rx="1" fill={opened ? PAPER : PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
-    <rect x="7" y="20" width="26" height="16" rx="1" fill={PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
-    <rect x="18" y="13" width="4" height="23" fill={opened ? FADED : OLIVE} />
+    <ellipse cx="20" cy="21" rx="12" ry="15" fill={PAPER} stroke={opened ? FADED : INK} strokeWidth="2.5" />
+    {opened ? <path d="M9 19 L13 16 L17 20 L21 16 L25 20 L29 16 L31 19" fill="none" stroke={FADED} strokeWidth="2.5" />
+      : <circle cx="20" cy="20" r="4" fill={OLIVE} stroke={INK} strokeWidth="2" />}
   </svg>
 );
 
@@ -37,10 +37,6 @@ export async function GET(req: Request) {
   const [usdc, telegram, ...logos] = await Promise.all([png("USDC"), png("TELEGRAM"), ...picks.map(png)]);
   const font = (n: number) => readFile(join(process.cwd(), "src/app/api/poster/fonts", `SchibstedGrotesk-${n}.ttf`));
   const [regular, bold] = await Promise.all([font(500), font(800)]);
-  const rays = Array.from({ length: 14 }, (_, i) => {
-    const t = (Math.PI * (i + 0.5)) / 14 + Math.PI, r1 = 112, r2 = i % 2 ? 142 : 160;
-    return { x1: 150 + Math.cos(t) * r1, y1: 140 + Math.sin(t) * r1 * 0.9, x2: 150 + Math.cos(t) * r2, y2: 140 + Math.sin(t) * r2 * 0.9, c: i % 3 ? INK : OLIVE };
-  });
   const mark = (s: number) => (
     <svg width={s} height={s} viewBox="0 0 100 100">
       <path d={BASE_D} fill={INK} />
@@ -53,7 +49,7 @@ export async function GET(req: Request) {
     { label: "Rule", icon: <svg width="64" height="64" viewBox="0 0 64 64"><path d="M10 18h44M10 32h44M10 46h44" stroke={INK} strokeWidth="5" strokeLinecap="round" /><circle cx="22" cy="18" r="7" fill={PAPER} stroke={INK} strokeWidth="5" /><circle cx="42" cy="32" r="7" fill={OLIVE} stroke={INK} strokeWidth="5" /><circle cx="28" cy="46" r="7" fill={PAPER} stroke={INK} strokeWidth="5" /></svg> },
     // eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og
     { label: "Telegram", icon: <img src={telegram} width={64} height={64} alt="" style={{ borderRadius: 32 }} /> },
-    { label: "Open", icon: <Box size={64} /> },
+    { label: "Crack", icon: <Box size={64} /> },
   ];
   return new ImageResponse(
     (
@@ -69,16 +65,15 @@ export async function GET(req: Request) {
           <div style={{ color: OLIVE }}>It turned into stocks.</div>
         </div>
 
-        {/* The moment: the open box, then USDC becoming the opener's own picks, with their split. */}
+        {/* The moment: the cracked nest, then USDC becoming the opener's own picks, with their split. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34, padding: "18px 32px", border: `2px solid ${LINE}`, background: SURFACE }}>
           <svg width="300" height="220" viewBox="0 0 300 220">
-            {rays.map((r, i) => <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} stroke={r.c} strokeWidth="6" strokeLinecap="round" />)}
-            <g transform="translate(58 34) rotate(-14 30 80)">
-              <rect x="30" y="64" width="166" height="38" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
-              <rect x="103" y="64" width="20" height="38" fill={OLIVE} stroke={INK} strokeWidth="6" />
+            <g transform="translate(50 38) scale(2)">
+              <path d="M29 31 L36 25 L43 32 L50 25 L57 32 L64 25 L71 31 A21 27 0 0 1 29 31 Z" fill={PAPER} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
+              <path d={BASE_D} fill={INK} />
+              <path d={RIM_D} fill={INK} />
+              <path d="M29 31 A21 27 0 0 1 71 31 L64 25 L57 32 L50 25 L43 32 L36 25 Z" transform="translate(-4 -14) rotate(-22 29 31)" fill={PAPER} stroke={INK} strokeWidth="3" strokeLinejoin="round" />
             </g>
-            <rect x="96" y="128" width="146" height="86" rx="4" fill={PAPER} stroke={INK} strokeWidth="6" />
-            <rect x="159" y="128" width="20" height="86" fill={OLIVE} stroke={INK} strokeWidth="6" />
           </svg>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- rendered to a PNG by next/og */}
@@ -100,14 +95,14 @@ export async function GET(req: Request) {
           </div>
         </div>
 
-        {/* Every gift box: the opened ones faded. */}
+        {/* Every sealed nest: the cracked ones faded. */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 34 }}>
           <div style={{ display: "flex", flexWrap: "wrap", width: 640, gap: 4 }}>
             {(boxes.length ? boxes : Array.from({ length: 30 }, () => ({ status: "sealed" }))).map((b, i) => <Box key={i} size={38} opened={b.status !== "sealed"} />)}
           </div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <div style={{ fontSize: 96, fontWeight: 800, lineHeight: 1, letterSpacing: -3 }}>{String(boxes.length ? left : 30)}</div>
-            <div style={{ fontSize: 30, color: MUTED }}>{`of ${boxes.length || 30} boxes left`}</div>
+            <div style={{ fontSize: 30, color: MUTED }}>{`of ${boxes.length || 30} sealed nests left`}</div>
           </div>
         </div>
 

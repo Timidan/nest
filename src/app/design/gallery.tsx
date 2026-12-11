@@ -7,6 +7,7 @@ import { ModeMark } from "../brand";
 import { Ground, type GroundKind } from "../ground";
 import { Address, copy, Info, Notice, TipProvider, Toaster, toast } from "../ui";
 import { PrivateLinks } from "../private-links";
+import { GiftBox } from "../gift";
 
 // The Nest design system as a live page: the signed-in home in Murmur's layout, every part working, then tokens.
 // Figures are examples. Signing is simulated here; the real app hands it to the wallet.
@@ -81,6 +82,20 @@ const EXAMPLE_HOLDINGS = [
   { ticker: "ANT", units: 0.812, paid: 120, now: 118.7 },
   { ticker: "AAPL", units: 0.2051, paid: 48, now: 48.95 },
 ];
+
+// Sealed nests: locked (no rule yet), sealed, and cracking open; Replay runs the crack again.
+function SealedNests() {
+  const [n, setN] = useState(0), [open, setOpen] = useState(true);
+  const replay = () => { setOpen(false); setN((x) => x + 1); window.setTimeout(() => setOpen(true), 400); };
+  return (
+    <div className="row" style={{ alignItems: "end", gap: 24 }}>
+      <GiftBox locked size={96} />
+      <GiftBox size={96} />
+      <GiftBox key={n} open={open} size={96} />
+      <button className="btn btn-secondary btn-s" onClick={replay}>Replay the crack</button>
+    </div>
+  );
+}
 
 // The pay-in choice with its icons.
 function GalleryModes() {
@@ -239,6 +254,7 @@ function Parts() {
       <div className="panel-head">
         <h2 className="t-title" id="parts-title">Parts and states</h2>
       </div>
+      <SealedNests />
       <div className="row">
         <button className="btn btn-primary" onClick={signIn} disabled={signingIn} data-loading={signingIn}>
           {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <Fingerprint className="icon" size={18} weight="bold" aria-hidden />}

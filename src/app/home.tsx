@@ -100,7 +100,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   }, [area]);
   useEffect(() => { document.documentElement.toggleAttribute("data-past-hero", pastHero); }, [pastHero]);
 
-  // Gift boxes: every wallet that has not opened one sees it, claims it in a modal (rule, Telegram, then the box).
+  // Sealed nests (gift boxes): every wallet that has not cracked one sees it, claims it in a modal (rule, Telegram, then the egg).
   const [gift, setGift] = useState<GiftStatus | null>(null);
   const [giftOpen, setGiftOpen] = useState(false);
   useEffect(() => { if (area === "app" && ready) giftStatus(account ?? undefined).then(setGift).catch(() => {}); }, [area, ready, account]);
@@ -329,7 +329,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
             <NestMark size={44} />
             <h2 className="t-heading" id="connect-title">Your pay, invested on Base</h2>
             <p className="t-body-sm">USDC lands in your wallet and your rule buys Coinbase stock tokens with part of it.</p>
-            {gift?.open && <Notice title={`A gift box of USDC is waiting: make your Nest wallet to open it. ${gift.left} left.`} />}
+            {gift?.open && <Notice title={`A sealed nest of USDC is waiting: make your Nest wallet to crack it. ${gift.left} left.`} />}
             {embedded && <Notice tone="warning" title="This app's browser can't connect a wallet." action={<button className="link-btn" onClick={openOutside}>Open in {phone ?? "your browser"}</button>} />}
             <button className="btn btn-primary" onClick={headerSignIn} disabled={!ready || signingIn} data-loading={signingIn}>
               {signingIn ? <CircleNotch className="icon spin" size={18} weight="bold" aria-hidden /> : <TokenIcon ticker="BASE" size={18} />}Continue with Base Account

@@ -1,18 +1,19 @@
 "use client";
 
-// Gift boxes, in the app: the card every new wallet sees, the Claim button under the address, and the claim modal:
-// the rule, Telegram (one gift per Telegram account, and what the bot can and cannot do), where the gift goes, then
-// the box opening. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
+// Sealed nests (gift boxes in the code and database), in the app: the card every new wallet sees, the Claim button
+// under the address, and the claim modal: the rule, Telegram (one gift per Telegram account, and what the bot can and
+// cannot do), where the gift goes, then the egg cracking open. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Gift, ShieldCheck, XLogo } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Egg, EggCrack, ShieldCheck, XLogo } from "@phosphor-icons/react";
 import { Notice, Sheet, TokenIcon } from "./ui";
+import { BASE_D, RIM_D } from "./mark-animation";
 import { BASESCAN } from "@/lib/chain";
 
 export type GiftStatus = { open: boolean; left: number; total: number; claimed: boolean; recent: { n: number; who: string | null; at: number }[] };
 export const giftStatus = async (account?: string): Promise<GiftStatus> => (await fetch(`/api/gift${account ? `?account=${account}` : ""}`)).json();
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const OPENED = "nest.gift-opened"; // one gift per browser too
-// After opening a box: a quote of the announcement on X, and the poster (/api/poster) to attach or pass on.
+// After opening a nest: a quote of the announcement on X, and the poster (/api/poster) to attach or pass on.
 const ANNOUNCEMENT = "2130664119514603706";
 // A quote of the announcement: X shows a post's link at the end of the text as the quoted post.
 const QUOTED = `https://x.com/Timidan_x/status/${ANNOUNCEMENT}`;
@@ -21,21 +22,22 @@ function shareText(amount: number, invest: number, picks: string[]) {
   // Tickers, at most three named, so the post stays well under 280 characters with the quoted link.
   const shown = picks.slice(0, 3), more = picks.length - shown.length;
   const list = more > 0 ? `${shown.join(", ")} and ${more} more` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : shown[0];
-  return `just claimed ${amount.toFixed(2)} usdc from a nest gift box on base mainnet, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\nboxes still left. make a nest wallet, set a rule, open yours: nest.timidan.xyz\n\n@buildonbase`;
+  return `cracked a sealed nest on base mainnet: ${amount.toFixed(2)} usdc, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\nsealed nests still left. make a nest wallet, set a rule, crack yours: nest.timidan.xyz\n\n@buildonbase`;
 }
 const intent = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(QUOTED)}`;
 
-/** A gift box, drawn in Nest's lines. The lid lifts when it opens; it is blurred while it is still locked. */
+/**
+ * A sealed nest: Nest's bowl (the logo's two strokes) holding an egg sealed across its crack. Opening it wobbles the
+ * egg, the seal goes and the top shell lifts off. It is blurred while it is still locked.
+ */
 export function GiftBox({ open = false, locked = false, size = 120 }: { open?: boolean; locked?: boolean; size?: number }) {
   return (
-    <svg className="gift-box" data-open={open || undefined} data-locked={locked || undefined} width={size} height={size} viewBox="0 0 120 120" aria-hidden>
-      <g className="gift-lid">
-        <rect x="16" y="38" width="88" height="20" rx="2" />
-        <path className="gift-bow" d="M60 38c-8-14-26-16-24-4 1 6 14 6 24 4zm0 0c8-14 26-16 24-4-1 6-14 6-24 4z" />
-        <rect className="gift-ribbon" x="55" y="38" width="10" height="20" />
-      </g>
-      <rect x="22" y="58" width="76" height="48" rx="2" />
-      <rect className="gift-ribbon" x="55" y="58" width="10" height="48" />
+    <svg className="gift-box" data-open={open || undefined} data-locked={locked || undefined} width={size} height={size} viewBox="0 0 100 100" aria-hidden>
+      <path className="egg" d="M29 31 L36 25 L43 32 L50 25 L57 32 L64 25 L71 31 A21 27 0 0 1 29 31 Z" />
+      <path className="egg egg-top" d="M29 31 A21 27 0 0 1 71 31 L64 25 L57 32 L50 25 L43 32 L36 25 Z" />
+      <circle className="egg-seal" cx="50" cy="29" r="7" />
+      <path className="nest-bowl" d={BASE_D} />
+      <path className="nest-bowl" d={RIM_D} />
     </svg>
   );
 }
@@ -43,7 +45,7 @@ export function GiftBox({ open = false, locked = false, size = 120 }: { open?: b
 const ago = (at: number) => { const s = Math.max(1, Math.round((Date.now() - at) / 1000)); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`; };
 
 /**
- * The landing page's gift event, while it runs: every box drawn (opened ones faded), how many are left, the latest
+ * The landing page's gift event, while it runs: every nest drawn (cracked ones faded), how many are left, the latest
  * openings as they happen, and the way in. Polls every ten seconds; a new opening slides in at the top.
  */
 function useGift() {
@@ -64,9 +66,9 @@ export function GiftStrip() {
   const s = useGift();
   if (s && (!s.total || !s.left)) return null;
   return (
-    <a className="gift-strip" href="/app" aria-label={s ? `${s.left} of ${s.total} USDC gift boxes left on Base mainnet. Claim yours` : "USDC gift boxes on Base mainnet"}>
-      <Gift className="icon" size={18} weight="fill" aria-hidden />
-      <span>{s ? <><b className="t-data">{s.left} of {s.total}</b> USDC gift boxes left on Base mainnet</> : "USDC gift boxes on Base mainnet"}</span>
+    <a className="gift-strip" href="/app" aria-label={s ? `${s.left} of ${s.total} sealed nests of USDC left on Base mainnet. Claim yours` : "Sealed nests of USDC on Base mainnet"}>
+      <Egg className="icon" size={18} weight="fill" aria-hidden />
+      <span>{s ? <><b className="t-data">{s.left} of {s.total}</b> sealed nests of USDC left on Base mainnet</> : "Sealed nests of USDC on Base mainnet"}</span>
       <span className="gift-strip-go">Claim yours <ArrowRight className="icon" size={16} weight="bold" aria-hidden /></span>
     </a>
   );
@@ -77,13 +79,13 @@ export function GiftEvent() {
   if (!s || !s.total) return null;
   const opened = s.total - s.left;
   return (
-    <section className="section" id="gifts" aria-label="Gift boxes"><div className="gift-event">
+    <section className="section" id="gifts" aria-label="Sealed nests"><div className="gift-event">
       <div className="ge-main">
         <GiftBox open={opened > 0} size={104} />
         <div className="ge-copy">
-          <h2 className="ge-title">{s.left ? <>{s.total} USDC gift boxes on <span className="ge-base"><TokenIcon ticker="BASE" size={22} />Base mainnet</span></> : "Every gift box has been opened"}</h2>
-          <p className="t-body-sm">{s.left ? "Make a Nest wallet, set your rule, open a box. Your rule turns it into stock tokens." : "Thanks to everyone who stress-tested Nest."}</p>
-          {s.left > 0 && <a className="btn btn-primary" href="/app"><Gift className="icon" size={18} weight="bold" aria-hidden />Claim your gift box</a>}
+          <h2 className="ge-title">{s.left ? <>{s.total} sealed nests of USDC on <span className="ge-base"><TokenIcon ticker="BASE" size={22} />Base mainnet</span></> : "Every sealed nest has been cracked"}</h2>
+          <p className="t-body-sm">{s.left ? "Make a Nest wallet, set your rule, crack a nest. Your rule turns the USDC inside into stock tokens." : "Thanks to everyone who stress-tested Nest."}</p>
+          {s.left > 0 && <a className="btn btn-primary" href="/app"><Egg className="icon" size={18} weight="bold" aria-hidden />Claim a sealed nest</a>}
         </div>
         <div className="ge-count" aria-live="polite">
           <span className="ge-left">{s.left}</span>
@@ -95,9 +97,9 @@ export function GiftEvent() {
         <ol className="ge-feed" aria-label="Latest openings">
           {s.recent.map((r) => (
             <li key={r.n}>
-              <Gift className="icon" size={16} weight="fill" aria-hidden />
+              <Egg className="icon" size={16} weight="fill" aria-hidden />
               <span className="ge-who">{r.who ?? "A private link"}</span>
-              <span>opened a box</span>
+              <span>cracked a nest</span>
               <time className="t-meta">{ago(r.at)}</time>
             </li>
           ))}
@@ -110,18 +112,18 @@ export function GiftEvent() {
 /** On the home screen of a wallet that has not opened its gift yet. */
 export function GiftCard({ left, ruleOn, onOpen }: { left: number; ruleOn: boolean; onOpen: () => void }) {
   return (
-    <section className="gift-card" aria-label="Your gift box">
+    <section className="gift-card" aria-label="Your sealed nest">
       <GiftBox locked={!ruleOn} size={72} />
       <div>
-        <h2 className="t-title">A gift box is waiting for you</h2>
+        <h2 className="t-title">A sealed nest is waiting for you</h2>
         <p className="t-body-sm">A random amount of USDC, invested by your rule. {left} left.</p>
       </div>
-      <button className="btn btn-primary btn-s" onClick={onOpen}><Gift className="icon" size={16} weight="bold" aria-hidden />Claim your gift</button>
+      <button className="btn btn-primary btn-s" onClick={onOpen}><Egg className="icon" size={16} weight="bold" aria-hidden />Claim your sealed nest</button>
     </section>
   );
 }
 
-/** Four reels: d.dd. Spinning while the box is drawn, then each lands on its digit, left to right. */
+/** Four reels: d.dd. Spinning while the nest is drawn, then each lands on its digit, left to right. */
 function Reels({ amount }: { amount: number | null }) {
   const digits = amount === null ? null : amount.toFixed(2).replace(".", "").padStart(3, "0").split("").map(Number);
   const whole = digits ? digits.length - 2 : 1; // reels before the point
@@ -150,7 +152,7 @@ type Props = {
   onSetRule: () => void; onConnectTelegram: () => Promise<string>; onRefresh: () => Promise<void>; onClaimed: () => void;
 };
 
-/** The claim, step by step, then the box opening in the same window. */
+/** The claim, step by step, then the egg cracking open in the same window. */
 export function GiftModal({ open, onClose, account, invest, picks, ruleOn, telegram, privateOn, onSetRule, onConnectTelegram, onRefresh, onClaimed }: Props) {
   const links: Link[] = open && privateOn ? JSON.parse(localStorage.getItem(`nest.private-links.${account}`) ?? "[]") : [];
   const [via, setVia] = useState<"wallet" | string>("wallet"); // the wallet, or a private link's box
@@ -197,7 +199,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
     e.preventDefault();
     const text = `${shareText(amt, invest, picks)}\n\n${QUOTED}`;
     try {
-      const file = new File([await (await fetch(posterUrl)).blob()], "nest-gift-box.png", { type: "image/png" });
+      const file = new File([await (await fetch(posterUrl)).blob()], "nest-sealed-nest.png", { type: "image/png" });
       if (!navigator.canShare({ files: [file] })) throw new Error();
       await navigator.share({ files: [file], text });
     } catch (err) {
@@ -213,7 +215,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
     </li>
   );
   return (
-    <Sheet open={open} onOpenChange={close} title="Your gift box">
+    <Sheet open={open} onOpenChange={close} title="Your sealed nest">
       {phase === "steps" ? (
         <div className="gift-modal">
           <GiftBox locked={!ready} size={88} />
@@ -232,7 +234,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
                 : tgUrl ? <><a className="btn btn-primary btn-s" href={tgUrl} target="_blank" rel="noopener noreferrer">Open Telegram</a><p className="t-meta gift-wait"><CircleNotch className="icon spin" size={14} aria-hidden />Waiting for you to press Start in Telegram…</p></>
                 : <button className="btn btn-secondary btn-s" disabled={!ruleOn || tgBusy} data-loading={tgBusy} onClick={connect}>Connect Telegram</button>}
             </>)}
-            {step(false, ready, 4, "Open your box", ready && links.length > 0 && (
+            {step(false, ready, 4, "Crack your nest", ready && links.length > 0 && (
               <div className="track" role="group" aria-label="Where the gift goes">
                 <button aria-pressed={via === "wallet"} onClick={() => setVia("wallet")}>To my wallet</button>
                 {links.map((l) => <button key={l.box} aria-pressed={via === l.box} onClick={() => setVia(l.box)}>Private: {l.label}</button>)}
@@ -241,7 +243,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
           </ol>
           {error && <Notice tone="warning" title={error} />}
           {browserUsed && <p className="t-body-sm">A gift was already opened in this browser.</p>}
-          <button className="btn btn-primary" disabled={!ready || browserUsed} onClick={claim}><Gift className="icon" size={18} weight="bold" aria-hidden />Open your gift box</button>
+          <button className="btn btn-primary" disabled={!ready || browserUsed} onClick={claim}><EggCrack className="icon" size={18} weight="bold" aria-hidden />Crack your sealed nest</button>
           <p className="t-meta">One gift per person. Not available in the US.</p>
         </div>
       ) : (
@@ -257,9 +259,9 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
           {amount !== null && <>
             <div className="gift-share">
               <a className="btn btn-primary" href={intent(shareText(amount, invest, picks))} target="_blank" rel="noopener noreferrer" onClick={(e) => share(e, amount)}><XLogo className="icon" size={18} weight="bold" aria-hidden />Post on X</a>
-              <a className="btn btn-secondary" href={posterUrl} download="nest-gift-box.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
+              <a className="btn btn-secondary" href={posterUrl} download="nest-sealed-nest.png"><DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save poster</a>
             </div>
-            <p className="t-meta">Help someone else open a box: post it, or send them the poster.</p>
+            <p className="t-meta">Help someone else crack one: post it, or send them the poster.</p>
             <button className="btn btn-quiet" onClick={() => close(false)}>Done</button>
           </>}
         </div>

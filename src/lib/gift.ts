@@ -151,7 +151,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     db.exec("COMMIT");
     setState("gift_salt", salt); setState("gift_fingerprint", fingerprint(rows, salt));
     console.log(`${rows.length} boxes, $${(rows.reduce((s, r) => s + r.amount, 0) / 1e6).toFixed(2)} in all. Fingerprint (publish it before the first claim): ${state("gift_fingerprint")}`);
-    console.log(`Claimed in the app at ${SITE}/app: make a wallet, set a rule, connect Telegram, open the box.`);
+    console.log(`Claimed in the app at ${SITE}/app: make a wallet, set a rule, connect Telegram, crack the nest.`);
   } else if (cmd === "reveal") {
     const rows = db.prepare("SELECT n, amount FROM gift_boxes ORDER BY n").all() as { n: number; amount: number }[];
     console.log(JSON.stringify(rows.map((r) => [r.n, r.amount])), `salt ${state("gift_salt")}`, `fingerprint ${fingerprint(rows, state("gift_salt") ?? "")}`);
