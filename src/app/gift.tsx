@@ -4,7 +4,7 @@
 // under the address, and the claim modal: the rule, Telegram (one gift per Telegram account, and what the bot can and
 // cannot do), where the gift goes, then the egg cracking open. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Egg, EggCrack, ShieldCheck, XLogo } from "@phosphor-icons/react";
+import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Seal, ShieldCheck, XLogo } from "@phosphor-icons/react";
 import { Notice, Sheet, TokenIcon } from "./ui";
 import { BASE_D, RIM_D } from "./mark-animation";
 import { BASESCAN } from "@/lib/chain";
@@ -96,7 +96,7 @@ export function GiftStrip() {
   if (s && (!s.total || !s.left)) return null;
   return (
     <a className="gift-strip" href="/app" aria-label={s ? `${s.left} of ${s.total} sealed nests of USDC left on Base mainnet. Claim yours` : "Sealed nests of USDC on Base mainnet"}>
-      <Egg className="icon" size={18} weight="fill" aria-hidden />
+      <Seal className="icon" size={18} weight="fill" aria-hidden />
       <span>{s ? <><b className="t-data">{s.left} of {s.total}</b> sealed nests of USDC left on Base mainnet</> : "Sealed nests of USDC on Base mainnet"}</span>
       <span className="gift-strip-go">Claim yours <ArrowRight className="icon" size={16} weight="bold" aria-hidden /></span>
     </a>
@@ -114,7 +114,7 @@ export function GiftEvent() {
         <div className="ge-copy">
           <h2 className="ge-title">{s.left ? <>{s.total} sealed nests of USDC on <span className="ge-base"><TokenIcon ticker="BASE" size={22} />Base mainnet</span></> : "Every sealed nest has been cracked"}</h2>
           <p className="t-body-sm">{s.left ? "Make a Nest wallet, set your rule, crack a nest. Your rule turns the USDC inside into stock tokens." : "Thanks to everyone who stress-tested Nest."}</p>
-          {s.left > 0 && <a className="btn btn-primary" href="/app"><Egg className="icon" size={18} weight="bold" aria-hidden />Claim a sealed nest</a>}
+          {s.left > 0 && <a className="btn btn-primary" href="/app"><Seal className="icon" size={18} weight="bold" aria-hidden />Claim a sealed nest</a>}
         </div>
         <div className="ge-count" aria-live="polite">
           <span className="ge-left">{s.left}</span>
@@ -126,7 +126,7 @@ export function GiftEvent() {
         <ol className="ge-feed" aria-label="Latest openings">
           {s.recent.map((r) => (
             <li key={r.n}>
-              <Egg className="icon" size={16} weight="fill" aria-hidden />
+              <Seal className="icon" size={16} weight="fill" aria-hidden />
               <span className="ge-who">{r.who ?? "A private link"}</span>
               <span>cracked a nest</span>
               <time className="t-meta">{ago(r.at)}</time>
@@ -147,7 +147,7 @@ export function GiftCard({ left, ruleOn, onOpen }: { left: number; ruleOn: boole
         <h2 className="t-title">A sealed nest is waiting for you</h2>
         <p className="t-body-sm">A random amount of USDC, invested by your rule. {left} left.</p>
       </div>
-      <button className="btn btn-primary btn-s" onClick={onOpen}><Egg className="icon" size={16} weight="bold" aria-hidden />Claim your sealed nest</button>
+      <button className="btn btn-primary btn-s" onClick={onOpen}><Seal className="icon" size={16} weight="bold" aria-hidden />Claim your sealed nest</button>
     </section>
   );
 }
@@ -272,7 +272,7 @@ export function GiftModal({ open, onClose, account, invest, picks, ruleOn, teleg
           </ol>
           {error && <Notice tone="warning" title={error} />}
           {browserUsed && <p className="t-body-sm">A gift was already opened in this browser.</p>}
-          <button className="btn btn-primary" disabled={!ready || browserUsed} onClick={claim}><EggCrack className="icon" size={18} weight="bold" aria-hidden />Crack your sealed nest</button>
+          <button className="btn btn-primary" disabled={!ready || browserUsed} onClick={claim}><Seal className="icon" size={18} weight="bold" aria-hidden />Crack your sealed nest</button>
           <p className="t-meta">One gift per person. Not available in the US.</p>
         </div>
       ) : (
