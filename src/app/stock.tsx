@@ -94,7 +94,7 @@ function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone:
       const res = await fetch("/api/sell/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(signed) });
       const { hash, error } = await res.json();
       if (!res.ok) throw new Said(error ?? "Unable to send the order. Try again.");
-      // Nest's operator approves the order, then sells: two transactions on Base, usually within a minute.
+      // Nest's operator carries the order out in one transaction on Base, usually within half a minute.
       for (let i = 0; i < 60; i++) {
         await new Promise((r) => setTimeout(r, 4000));
         const s = await fetch(`/api/sell/order?hash=${hash}`).then((r) => r.json()).catch(() => null);

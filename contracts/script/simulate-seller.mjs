@@ -4,21 +4,23 @@
 import { readFileSync } from "node:fs";
 import { concat, createPublicClient, decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, formatUnits, getContractAddress, http, parseAbi, toHex } from "viem";
 import { base } from "viem/chains";
+import { generatePrivateKey, privateKeyToAccount, sign } from "viem/accounts";
 
 const RPC = process.env.BASE_RPC_URL ?? "https://mainnet.base.org";
 const ROUTER = "0xac124f448e135DC460ffa08aA8b3C68E7b093c55", OWNER = "0xf2544678Fc5449b5Bd4E69A7419E1aD2d205CEe6", OPERATOR = "0x4FF1c41A25282a8928efaCC0C151ED597B5f84F4";
 const USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", SPM = "0xf85210B21cC50302F477BA56686d2019dC9b67Ad", FACTORY = "0x0BA5ED0c6AA8c49038F819E587E2633c4A9F428a";
 const NVDA = { token: "0xb20000000000000000000078ee7ce2fE4908108C", pool: "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC" };
 const MSFT_POOL = "0x2740C0faAb738F6e346e545fDE02aEF9B1A01ee7";
-const deployer = "0x00000000000000000000000000000000000de901", user = "0x0000000000000000000000000000000000005e55", stranger = "0x000000000000000000000000000000000000bad1", feedMaker = "0x000000000000000000000000000000000000fee0";
+const key = generatePrivateKey(); // a throwaway owner for the simulated wallet, never funded or kept
+const deployer = "0x00000000000000000000000000000000000de901", user = privateKeyToAccount(key).address, stranger = "0x000000000000000000000000000000000000bad1", feedMaker = "0x000000000000000000000000000000000000fee0";
 const art = (p) => JSON.parse(readFileSync(new URL(`../out/${p}`, import.meta.url)));
 const sellerArt = art("NestSeller.sol/NestSeller.json"), feedArt = art("StockRouter.t.sol/FakeFeed.json"), routerArt = art("StockRouter.sol/StockRouter.json");
 const client = createPublicClient({ chain: base, transport: http(RPC) });
 const erc20 = parseAbi(["function balanceOf(address) view returns (uint256)", "function transfer(address,uint256) returns (bool)"]);
 const factoryAbi = parseAbi(["function createAccount(bytes[] owners, uint256 nonce) returns (address)", "function getAddress(bytes[] owners, uint256 nonce) view returns (address)"]);
-const walletAbi = parseAbi(["function execute(address target, uint256 value, bytes data)", "function addOwnerAddress(address owner)"]);
+const walletAbi = parseAbi(["function execute(address target, uint256 value, bytes data)", "function addOwnerAddress(address owner)", "function replaySafeHash(bytes32 hash) view returns (bytes32)"]);
 const spPerm = "(address account,address spender,address token,uint160 allowance,uint48 period,uint48 start,uint48 end,uint256 salt,bytes extraData)";
-const spmAbi = parseAbi([`function approve(${spPerm} spendPermission) returns (bool)`, "error UnauthorizedSpendPermission()", "error ExceededSpendPermission(uint256 value, uint256 allowance)", "error AfterSpendPermissionEnd(uint48 currentTimestamp, uint48 end)", "error BeforeSpendPermissionStart(uint48 currentTimestamp, uint48 start)"]);
+const spmAbi = parseAbi([`function approve(${spPerm} spendPermission) returns (bool)`, `function getHash(${spPerm} spendPermission) view returns (bytes32)`, "error InvalidSignature()", "error UnauthorizedSpendPermission()", "error ExceededSpendPermission(uint256 value, uint256 allowance)", "error AfterSpendPermissionEnd(uint48 currentTimestamp, uint48 end)", "error BeforeSpendPermissionStart(uint48 currentTimestamp, uint48 start)"]);
 const slot0 = parseAbi(["function slot0() view returns (uint160 sqrtPriceX96, int24, uint16, uint16, uint16, bool)", "function token0() view returns (address)"]);
 
 const owners = [encodeAbiParameters([{ type: "address" }], [user])];
@@ -33,7 +35,7 @@ const px = (Number(sq) / 2 ** 96) ** 2, poolAnswer = BigInt(Math.round((t0.toLow
 // A sell order: exactly `units` of NVDAc, at least `min` USDC, one day's period, ending in an hour.
 const order = (salt, min, over = {}) => ({ account: wallet, spender: seller, token: NVDA.token, allowance: 20_000_000n, period: 86400, start: now - 60, end: now + 3600, salt, extraData: encodeAbiParameters([{ type: "uint256" }], [min]), ...over });
 const approve = (label, p) => [label, { from: user, to: wallet, data: encodeFunctionData({ abi: walletAbi, functionName: "execute", args: [SPM, 0n, encodeFunctionData({ abi: spmAbi, functionName: "approve", args: [p] })] }) }];
-const sell = (p, from = OPERATOR, pool = NVDA.pool) => ({ from, to: seller, data: encodeFunctionData({ abi: sellerArt.abi, functionName: "sell", args: [p, pool] }) });
+const sell = (p, from = OPERATOR, pool = NVDA.pool, signature = "0x") => ({ from, to: seller, data: encodeFunctionData({ abi: sellerArt.abi, functionName: "sell", args: [p, signature, pool] }) });
 const asOwner = (fn, args) => ({ from: OWNER, to: ROUTER, data: encodeFunctionData({ abi: routerArt.abi, functionName: fn, args }) });
 const balance = (token, who, label) => [label, { from: deployer, to: token, data: encodeFunctionData({ abi: erc20, functionName: "balanceOf", args: [who] }) }];
 const setup = [
@@ -52,6 +54,14 @@ const proceeds = decodeFunctionResult({ abi: sellerArt.abi, functionName: "sell"
 const min = (proceeds * 99n) / 100n;
 console.log(`0.2 NVDAc sells for ${formatUnits(proceeds, 6)} USDC now; the user's order asks at least ${formatUnits(min, 6)}`);
 
+// The production path: the wallet signs an order (ERC-1271, as a Base Account does) and is never asked to approve it.
+const signOrder = async (p) => {
+  const hash = await client.readContract({ address: SPM, abi: spmAbi, functionName: "getHash", args: [p] });
+  const [, , , , safe] = await simulate([...setup, ["replay-safe hash", { from: deployer, to: wallet, data: encodeFunctionData({ abi: walletAbi, functionName: "replaySafeHash", args: [hash] }) }]]);
+  const sig = await sign({ hash: decodeFunctionResult({ abi: walletAbi, functionName: "replaySafeHash", data: safe.returnData }), privateKey: key, to: "hex" });
+  return encodeAbiParameters([{ type: "tuple", components: [{ type: "uint256" }, { type: "bytes" }] }], [[0n, sig]]);
+};
+const viaSig = order(11n, min), forged = order(12n, min), viaSigSignature = await signOrder(viaSig), stolenSignature = await signOrder(order(13n, min));
 const main = order(2n, min), greedy = order(3n, proceeds * 2n), twoPeriods = order(4n, min, { period: 1800 }), toRouter = order(5n, min, { spender: ROUTER });
 const noMin = order(6n, min, { extraData: "0x" }), unapproved = order(7n, min), expired = order(8n, min, { start: now - 7200, end: now - 60 }), later = order(9n, min), farOff = order(10n, 0n);
 const steps = [
@@ -78,6 +88,9 @@ const steps = [
   ["an order on a pool the router no longer allows", sell(later)],
   ["router owner allows it again", asOwner("setPool", [NVDA.pool, nvdaFeed, true])],
   ["the order for later, carried out by Nest", sell(later)],
+  ["an order the wallet signed and never approved, carried out by Nest with its signature", sell(viaSig, OPERATOR, NVDA.pool, viaSigSignature)],
+  ["that signed order again", sell(viaSig, OPERATOR, NVDA.pool, viaSigSignature)],
+  ["an order sent with another order's signature", sell(forged, OPERATOR, NVDA.pool, stolenSignature)],
   balance(NVDA.token, wallet, "wallet NVDAc balance"),
   balance(USDC, wallet, "wallet USDC balance"),
   balance(NVDA.token, seller, "seller NVDAc balance"),
@@ -88,6 +101,7 @@ const expected = {
   "the order naming the router": "BadPermission", "the order with no minimum": "BadPermission", "an order the wallet never approved": "UnauthorizedSpendPermission",
   "the expired order": "AfterSpendPermissionEnd", "the order on another stock's pool": "WrongPool", "an order while paused": "IsPaused",
   "an order with no minimum, under that Chainlink floor": "Slippage", "an order on a pool the router no longer allows": "PoolNotAllowed",
+  "that signed order again": "ExceededSpendPermission", "an order sent with another order's signature": "InvalidSignature",
 };
 const calls = await simulate(steps);
 let ok = true, sold = [];
@@ -103,8 +117,8 @@ calls.forEach((c, i) => {
 });
 const bal = (label) => decodeFunctionResult({ abi: erc20, functionName: "balanceOf", data: calls[steps.findIndex(([l]) => l === label)].returnData });
 const checks = [
-  ["wallet sold exactly 0.4 NVDAc", bal("wallet NVDAc balance") === 60_000_000n],
-  ["wallet got every USDC of both sales", bal("wallet USDC balance") === sold.reduce((a, b) => a + b, 0n)],
+  ["wallet sold exactly 0.6 NVDAc", bal("wallet NVDAc balance") === 40_000_000n],
+  ["wallet got every USDC of every sale", bal("wallet USDC balance") === sold.reduce((a, b) => a + b, 0n)],
   ["the seller keeps nothing", bal("seller NVDAc balance") === 0n && bal("seller USDC balance") === 0n],
 ];
 for (const [label, pass] of checks) { if (!pass) ok = false; console.log(`${pass ? "ok  " : "FAIL"} ${label}`); }

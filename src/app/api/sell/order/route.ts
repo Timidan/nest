@@ -4,13 +4,13 @@ import { publicClient, SELLER, SPM, spmAbi } from "@/lib/chain";
 import { accountCache, getDb } from "@/lib/db";
 import { STOCKS } from "@/lib/stocks";
 
-// A sell order the wallet signed (from /api/sell). Checked here, then queued for Nest's operator, which approves it at
-// Coinbase's permission manager and has NestSeller carry it out, paying the gas. GET tells the app how it went.
+// A sell order the wallet signed (from /api/sell). Checked here, then queued for Nest's operator, which has NestSeller
+// approve and carry it out in one transaction, paying the gas. GET tells the app how it went.
 export const dynamic = "force-dynamic";
 
 type Permission = { account: Hex; spender: Hex; token: Hex; allowance: string; period: number; start: number; end: number; salt: string; extraData: Hex };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const A_DAY = 10; // orders an account may queue a day: each costs Nest two transactions
+const A_DAY = 10; // orders an account may queue a day: each costs Nest a transaction
 
 export async function POST(req: Request) {
   if (!SELLER) return fail("Selling from Nest is not switched on yet.", 503);

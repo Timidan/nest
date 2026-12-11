@@ -3,12 +3,18 @@ pragma solidity ^0.8.24;
 
 import {IERC20, ICLPool, IFeed, SpendPermission, ISpendPermissionManager, StockRouter} from "./StockRouter.sol";
 
+/// The part of Coinbase's permission manager only NestSeller uses.
+interface IApproveWithSignature {
+    function approveWithSignature(SpendPermission calldata spendPermission, bytes calldata signature) external returns (bool);
+}
+
 /// Sells a user's stock back to USDC when they ask, without their wallet sending a transaction or paying gas.
 ///
 /// What the user signs is the order itself: a spend permission naming this contract, on one stock, whose allowance is
 /// exactly the units to sell, whose life fits inside one period (so it can be spent once), and whose extraData is the
-/// least USDC they accept (uint256, 6 decimals). Anyone may then carry it out (Nest's server does, and pays the gas):
-/// this contract takes exactly those units, sells them on the stock's pool allowed by Nest's StockRouter, and sends
+/// least USDC they accept (uint256, 6 decimals). sell() approves the order with the wallet's signature and carries it
+/// out in the same transaction, so a signed order is never approved on chain ahead of its sale for anyone to trade
+/// around. Anyone holding the signature may send it (Nest's server does, and pays the gas): this contract takes exactly those units, sells them on the stock's pool allowed by Nest's StockRouter, and sends
 /// all the USDC to the permission's account, never anywhere else. It refuses a sale under the signed minimum or under
 /// the Chainlink floor: 3% under a price updated in the last 6 hours, 8% under an older one (markets closed), and no
 /// sale on a price older than 4 days, the router's own bands. An order nobody carries out lapses at its end.
@@ -55,22 +61,24 @@ contract NestSeller {
         usdc = router_.usdc();
     }
 
-    /// Carries out a signed sell order: sells all `permission.allowance` units of its stock on `pool` and sends the
-    /// USDC to `permission.account`. The permission must already be approved at Coinbase's permission manager
-    /// (approveWithSignature, which anyone may send).
-    function sell(SpendPermission calldata permission, address pool) external returns (uint256 proceeds) {
+    /// Carries out a signed sell order: approves it with `signature`, sells all `permission.allowance` units of its stock
+    /// on `pool` and sends the USDC to `permission.account`. An empty signature works only for an order the wallet
+    /// approved itself.
+    function sell(SpendPermission calldata permission, bytes calldata signature, address pool) external returns (uint256 proceeds) {
         if (router.paused()) revert IsPaused();
         if (busy) revert Reentered();
         busy = true;
         address stock = permission.token;
         // One period spans the whole life, so the allowance can be spent once: the order cannot run twice.
-        if (permission.spender != address(this) || stock == usdc || permission.extraData.length != 32
+        if (permission.spender != address(this) || stock == usdc || permission.extraData.length != 32 || permission.end <= permission.start
             || uint256(permission.end) - permission.start > permission.period) revert BadPermission();
         if (_stockOf(pool) != stock) revert WrongPool(pool);
         uint256 units = permission.allowance; // a uint160, so it fits int256 below
         if (units == 0) revert BadAmount();
         uint256 asked = abi.decode(permission.extraData, (uint256));
 
+        // Returns false for an order the wallet revoked; reverts on a bad signature.
+        if (signature.length != 0 && !IApproveWithSignature(address(spm)).approveWithSignature(permission, signature)) revert BadPermission();
         uint256 held = IERC20(stock).balanceOf(address(this));
         spm.spend(permission, uint160(units)); // reverts once spent, before its start or after its end
         if (IERC20(stock).balanceOf(address(this)) - held != units) revert ShortTransfer();

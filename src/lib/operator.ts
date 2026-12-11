@@ -585,13 +585,13 @@ async function rebalances(byAccount: Map<string, Active>) {
   }
 }
 
-type Sale = { hash: Hex; account: Hex; ticker: string; units: number; permission: string; signature: Hex; status: string; approved_tx: Hex | null; tx_hash: Hex | null; nonce: number | null; created_at: number; updated_at: number };
+type Sale = { hash: Hex; account: Hex; ticker: string; units: number; permission: string; signature: Hex; status: string; tx_hash: Hex | null; nonce: number | null; created_at: number; updated_at: number };
 const saleUpdate = (hash: Hex, fields: Record<string, unknown>) => db.prepare(`UPDATE sales SET ${Object.keys(fields).map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE hash = ?`).run(...(Object.values(fields) as never[]), Date.now(), hash);
 const SALE_WAITS = new Set(["IsPaused", "BadFeed"]); // passing: the order waits, until it lapses
 
 /**
- * 6d. Carry out one sell order a wallet signed: approve it at Coinbase's permission manager first (alone), then have
- * NestSeller sell exactly its shares for at least its USDC, to that wallet. The operator pays both transactions.
+ * 6d. Carry out one sell order a wallet signed: NestSeller approves it with the signature and sells exactly its shares
+ * for at least its USDC, to that wallet, in one transaction the operator pays for.
  */
 async function sales() {
   if (!SELLER) return;
@@ -606,21 +606,14 @@ async function sales() {
   let sending = false;
   try {
     const permission = asStruct(JSON.parse(s.permission));
-    if (!(await publicClient.readContract({ address: SPM, abi: spmAbi, functionName: "isApproved", args: [permission] }))) {
-      const approve = concat([encodeFunctionData({ abi: spmAbi, functionName: "approveWithSignature", args: [permission, s.signature] }), builderSuffix()]);
-      const trial = await trialRun(approve, SPM);
-      if (!trial.ok || !decodeFunctionResult({ abi: spmAbi, functionName: "approveWithSignature", data: trial.returned ?? "0x" }))
-        return void saleUpdate(s.hash, { status: "failed", reason: "Your wallet's signature for this sale no longer checks out. Nothing was sold." });
-      if (!wallet) return void console.log(`[dry run] would approve sell order ${s.hash} for ${s.account}`);
-      if (!withinToday("sends", SENDS_A_DAY)) return;
-      await send(SPM, approve, (hash) => { sending = true; saleUpdate(s.hash, { approved_tx: hash }); });
-      return; // the next tick sells, once Base shows the order approved
-    }
-    const data = concat([encodeFunctionData({ abi: sellerAbi, functionName: "sell", args: [permission, POOLS[s.ticker].pool] }), builderSuffix()]);
+    const data = concat([encodeFunctionData({ abi: sellerAbi, functionName: "sell", args: [permission, s.signature, POOLS[s.ticker].pool] }), builderSuffix()]);
     const trial = await trialRun(data, SELLER);
     if (!trial.ok) {
+      if (trial.error === "InvalidSignature" || trial.error === "BadPermission") return void saleUpdate(s.hash, { status: "failed", reason: "Your wallet's signature for this sale no longer checks out. Nothing was sold." });
       if (SALE_WAITS.has(trial.error)) return void saleUpdate(s.hash, {}); // to the back of the line
-      return void saleUpdate(s.hash, { status: "failed", reason: trial.error === "Slippage" ? "The pool now pays less than the least you set. Nothing was sold; price the sale again." : `Base refused the sale (${trial.error}). Nothing was sold.` });
+      return void saleUpdate(s.hash, { status: "failed", reason: trial.error === "Slippage" ? "The pool now pays less than the least you set. Nothing was sold; price the sale again."
+        : trial.error === "AfterSpendPermissionEnd" ? "The order lapsed before Nest could carry it out. Nothing was sold."
+        : trial.error === "ExceededSpendPermission" ? "This order was already carried out." : `Base refused the sale (${trial.error}). Nothing was sold.` });
     }
     if (!wallet) return void console.log(`[dry run] would sell ${s.units / 1e8} ${s.ticker}c for ${s.account}`);
     if (!withinToday("sends", SENDS_A_DAY)) return;

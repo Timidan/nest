@@ -23,7 +23,7 @@ const abi = parseAbi([
   "error TooLittleReceived()",
 ]);
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const SMALLEST = 500_000n; // $0.50: each sale costs Nest two transactions
+const SMALLEST = 500_000n; // $0.50: each sale costs Nest a transaction
 const LIFE = 3600; // an order lapses an hour after it is priced
 
 // ponytail: one process, so the cap lives in memory; it protects the RPC the operator shares.
