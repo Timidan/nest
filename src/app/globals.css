@@ -1028,3 +1028,4 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .sell-box .btn { justify-self: start; }
 .sell-error { color: var(--error); }
 @media (pointer: coarse) { .sell-box .btn { justify-self: stretch; } }
+.tape-agent { border-radius: 50%; flex: none; }

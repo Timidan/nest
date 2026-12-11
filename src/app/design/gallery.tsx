@@ -69,6 +69,7 @@ const SPLIT = { label: "Split by your rule", detail: "Keep $200.00 · invest $50
 const EXAMPLE_PAYMENTS: Payment[] = [
   { id: "1", state: "investing", line: "$50.00 into 1 stock", tickers: ["NVDA"], at: ago(0), steps: [LANDED, SPLIT, { label: "Buying on Aerodrome", detail: "Checked against the Chainlink price first", state: "doing" }] },
   { id: "2", state: "invested", line: "$50.00 into 1 stock", tickers: ["NVDA"], at: ago(42), steps: [LANDED, SPLIT, { label: "Bought on Aerodrome", detail: "0.37258 NVDAc", state: "done", link: NVDAC_URL }, { label: "Stock in your wallet", state: "done" }] },
+  { id: "bankr", state: "invested", agent: "bankr", line: "Bankr invested $1.46 into 1 stock", amount: 1_460_000, rest: "into 1 stock", tickers: ["ANT"], at: ago(5), steps: [{ label: "Bought by Bankr from its seat", detail: "0.01287 ANTc, with $1.46 of your USDC", state: "done" }, { label: "Stock in your wallet", state: "done" }] },
   { id: "3", state: "kept", line: "The price moved too far from the market price. Kept as USDC.", at: ago(180), note: "Nothing was spent. The whole payment is in your wallet as USDC.",
     steps: [{ ...LANDED, detail: "$100.00 from your own deposit" }, { label: "Not invested", detail: "The price moved more than 3%", state: "skipped" }] },
   { id: "4", state: "landed", line: "$100.00 from your own deposit", at: ago(182), steps: [{ ...LANDED, detail: "$100.00 from your own deposit" }] },

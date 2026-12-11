@@ -99,7 +99,19 @@ export async function GET(req: Request) {
       return { ...base, state: "selling", line: `Selling ${sold}`, steps: [signed, { label: "Selling on Aerodrome", detail: "Nest sends it and pays the network fee", state: "doing", link }] };
     return { ...base, state: "unsold", line: r.reason ?? "Nothing was sold.", note: "Nothing was sold.", steps: [signed, { label: "Not sold", detail: r.reason ?? undefined, state: "skipped" }] };
   });
-  const activity = [...payments, ...moves, ...sales].sort((a, b) => b.at - a.at);
+  // Buys an approved agent made from its seat (operator.ts agentBuys), one row per transaction. The app seats only Bankr.
+  type AgentBuy = { tx_hash: string; stock: string; usdc_in: number; stock_out: number; at: number };
+  const byTx = new Map<string, AgentBuy[]>();
+  for (const b of db.prepare("SELECT tx_hash, stock, usdc_in, stock_out, at FROM agent_buys WHERE account = ? ORDER BY block_number DESC, log_index LIMIT 60").all(address) as AgentBuy[])
+    byTx.set(b.tx_hash, [...(byTx.get(b.tx_hash) ?? []), b]);
+  const agentBuys = [...byTx.values()].slice(0, 30).map((legs) => {
+    const spent = legs.reduce((n, l) => n + l.usdc_in, 0), tickers = legs.map((l) => tickerOf(l.stock)), n = legs.length;
+    return { id: `agent:${legs[0].tx_hash}`, at: legs[0].at, state: "invested", agent: "bankr", line: `Bankr invested ${usd(spent)} into ${n} stock${n === 1 ? "" : "s"}`,
+      amount: spent, rest: `into ${n} stock${n === 1 ? "" : "s"}`, tickers,
+      steps: [{ label: "Bought by Bankr from its seat", detail: `${legs.map((l) => `${(l.stock_out / 1e8).toFixed(5)} ${tickerOf(l.stock)}c`).join(", ")}, with ${usd(spent)} of your USDC`, state: "done", link: `${BASESCAN}/tx/${legs[0].tx_hash}` },
+        { label: "Stock in your wallet", state: "done" }] };
+  });
+  const activity = [...payments, ...moves, ...sales, ...agentBuys].sort((a, b) => b.at - a.at);
 
   // Selling to rebalance, as the Mix sheet shows it: null until the rebalancer is deployed.
   const limits = db.prepare("SELECT ticker, permission, revoked_at, signature FROM sell_limits WHERE account = ? AND revoke_tx IS NULL ORDER BY created_at").all(address) as { ticker: string; permission: string; revoked_at: number | null; signature: string | null }[];

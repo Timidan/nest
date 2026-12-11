@@ -4,7 +4,7 @@
 import { concat, createWalletClient, decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, http, keccak256, parseAbi, parseEther, toHex, type Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { base } from "viem/chains";
-import { AGENTS, agentsAbi, BASESCAN, builderSuffix, WIRING, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SELLER, sellerAbi, SPM, spmAbi, USDC } from "./chain.ts";
+import { AGENTS, AGENTS_FROM, agentsAbi, BASESCAN, builderSuffix, WIRING, erc20Abi, memoFor, POOL, publicClient, reasonFor, REBALANCER, rebalancerAbi, ROUTER, routerAbi, RPC, SELLER, sellerAbi, SPM, spmAbi, USDC } from "./chain.ts";
 import { getDb, stopSelling, weekSpend } from "./db.ts";
 import { POOLS } from "./pools.ts";
 import { holdingsOf } from "./holdings.ts";
@@ -644,6 +644,32 @@ async function settleSales() {
   }
 }
 
+/**
+ * 7. Buys an approved agent made from its seat for a Nest wallet: the router's Invested events for Nest's accounts whose
+ * memo is not one of the operator's own buys (an agent's memo is hashed with the wallet and the agent). Read only.
+ */
+async function agentBuys() {
+  if (!AGENTS || !ROUTER) return;
+  const accounts = (db.prepare("SELECT address FROM accounts").all() as { address: Hex }[]).map((a) => a.address);
+  const cursor = BigInt(state("agent_block") ?? String(AGENTS_FROM - 1n)), latest = await publicClient.getBlockNumber();
+  const insert = db.prepare("INSERT OR IGNORE INTO agent_buys (tx_hash, log_index, account, agent, stock, usdc_in, stock_out, block_number, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+  const ours = db.prepare("SELECT 1 FROM investments WHERE memo = ?");
+  const STEP = 5_000n, last = cursor + 10n * STEP < latest ? cursor + 10n * STEP : latest; // catches up 50k blocks a tick
+  for (let from = cursor + 1n; from <= last; from += STEP) {
+    const end = from + STEP - 1n < last ? from + STEP - 1n : last;
+    for (let i = 0; i < accounts.length; i += SCAN_ADDRESSES) {
+      const logs = await publicClient.getLogs({ address: ROUTER, event: routerAbi.find((x) => x.type === "event" && x.name === "Invested") as never, args: { account: accounts.slice(i, i + SCAN_ADDRESSES) } as never, fromBlock: from, toBlock: end });
+      for (const l of logs as unknown as { args: { account: Hex; stock: Hex; usdcIn: bigint; stockOut: bigint; memo: Hex }; transactionHash: Hex; logIndex: number; blockNumber: bigint }[]) {
+        if (ours.get(l.args.memo)) continue;
+        const [tx, block] = await Promise.all([publicClient.getTransaction({ hash: l.transactionHash }), publicClient.getBlock({ blockNumber: l.blockNumber })]);
+        if (tx.to?.toLowerCase() !== AGENTS.toLowerCase() || tx.from.toLowerCase() === operatorAddress?.toLowerCase()) continue; // not an agent from its seat
+        insert.run(l.transactionHash, l.logIndex, l.args.account.toLowerCase(), tx.from.toLowerCase(), l.args.stock.toLowerCase(), Number(l.args.usdcIn), Number(l.args.stockOut), Number(l.blockNumber), Number(block.timestamp) * 1000);
+      }
+    }
+    setState("agent_block", String(end));
+  }
+}
+
 /** What each leg delivered, from the router's Invested events. */
 function delivered(logs: readonly { address: Hex; topics: readonly Hex[]; data: Hex }[]) {
   return JSON.stringify(logs.filter((l) => l.address.toLowerCase() === ROUTER?.toLowerCase()).flatMap((l) => {
@@ -661,7 +687,7 @@ export async function tick() {
   const byAccount = new Map(accounts.map((a) => [a.address, a]));
   // Each stage stands alone: Base failing one of them must not hold up the others. Cancelling permissions comes before
   // any new buy, so a turn-off is on chain before the operator spends again.
-  const stages: [string, () => Promise<unknown>][] = [["scan", () => scan(accounts)], ["settle", settle], ["settle rebalances", settleRebalances], ["settle sales", settleSales], ["unstick", unstick], ["revoke", revokes], ["plan", () => plan(byAccount)], ["execute", () => execute(byAccount)], ["sell", sales], ["rebalance", () => rebalances(byAccount)]];
+  const stages: [string, () => Promise<unknown>][] = [["scan", () => scan(accounts)], ["settle", settle], ["settle rebalances", settleRebalances], ["settle sales", settleSales], ["unstick", unstick], ["revoke", revokes], ["plan", () => plan(byAccount)], ["execute", () => execute(byAccount)], ["sell", sales], ["rebalance", () => rebalances(byAccount)], ["agent buys", agentBuys]];
   for (const [name, stage] of stages) try { await stage(); } catch (e) { console.error(new Date().toISOString(), `${name}:`, e instanceof Error ? e.message : e); }
 }
 

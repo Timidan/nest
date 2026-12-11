@@ -24,7 +24,7 @@ export const settleWait = (seconds?: number | null) => (seconds ? `about ${Math.
 export type RuleDraft = { keep: number; picked: string[]; weights?: Record<string, number>; limit: number; settled?: boolean };
 export type PayState = "investing" | "invested" | "kept" | "landed" | "failed" | "rebalancing" | "rebalanced" | "unchanged" | "selling" | "sold" | "unsold";
 export type { Step };
-export type Payment = { id: string; state: PayState; line: string; amount?: number; rest?: string; at: number; tickers?: string[]; steps: Step[]; note?: string; retry?: boolean };
+export type Payment = { id: string; state: PayState; line: string; amount?: number; rest?: string; at: number; tickers?: string[]; steps: Step[]; note?: string; retry?: boolean; agent?: "bankr" };
 export type Holding = { ticker: string; units: number; paid?: number; now?: number };
 export type Week = { spent: number; cap: number }; // dollars invested in the last 7 days, and the most allowed in any 7 days
 export type Prices = Record<string, number>; // ticker -> USD, from the stock's pool on Base
@@ -619,10 +619,11 @@ export function Activity({ rows, empty, loading, onRetry }: { rows: Payment[]; e
             const { word, Icon, tone } = STATE_LOOK[p.state];
             return (
               <li key={p.id}>
-                <button className="tape-row" onClick={() => setOpenId(p.id)} aria-label={`${word}, ${p.line}. Show details`}>
+                <button className="tape-row" onClick={() => setOpenId(p.id)} aria-label={`${word}${p.agent === "bankr" ? " by Bankr" : ""}, ${p.line}. Show details`}>
                   <span className="tape-state" style={{ color: tone ? `var(--${tone})` : undefined }}>
                     <Icon className={`icon${p.state === "investing" || p.state === "rebalancing" || p.state === "selling" ? " spin" : ""}`} size={16} aria-hidden />
                     {word}
+                    {p.agent === "bankr" && <img className="tape-agent" src="/tokens/BANKR.png" alt="by Bankr" width={16} height={16} />}
                   </span>
                   <TimeAgo at={p.at} />
                   <span className="muted tape-line">
