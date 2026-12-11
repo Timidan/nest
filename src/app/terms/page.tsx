@@ -39,7 +39,7 @@ export default function Terms() {
           <h2 className="t-title" id="t-risk">Risks</h2>
           <p>Nest is new software and has not been audited. Start with a small weekly limit.</p>
           <p>Stock token prices move, and you can lose money. Each buy is checked against a Chainlink price and refused if the pool&apos;s price is too far from it, but a buy is never guaranteed to happen or to get a particular price. When markets are closed, the check uses the last closing price with a wider allowance.</p>
-          <p>Nest sells only if you allow it. If you sign sell limits, Nest&apos;s rebalancer may sell a stock token, within those limits, to bring your mix back to the weights you set, and the USDC goes back into your other picks. Without sell limits Nest only buys. To sell yourself, use your own wallet or an exchange that lists the token.</p>
+          <p>Nest sells only if you allow it. If you sign sell limits, Nest&apos;s rebalancer may sell a stock token, within those limits, to bring your mix back to the weights you set, and the USDC goes back into your other picks. Without sell limits Nest only buys for you. To turn a stock back into USDC, open it under Your stocks and choose Sell: your own wallet signs that sale, Nest only prices it, and if the pool would pay less than the least shown the sale is undone.</p>
           <p>Nothing here is investment advice. You choose the stocks and the split.</p>
         </section>
 

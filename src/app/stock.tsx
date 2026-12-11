@@ -3,8 +3,8 @@
 // One stock, opened from Your stocks: its price on the Aerodrome pool Nest buys on, over a day, a week or a month, and
 // the user's own position. Hovering the chart (or dragging on a phone) shows the price at that moment.
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut } from "@phosphor-icons/react";
-import { Sheet, Skeleton, TokenIcon } from "./ui";
+import { ArrowSquareOut, CircleNotch } from "@phosphor-icons/react";
+import { Sheet, Skeleton, toast, TokenIcon, walletError } from "./ui";
 import { BASESCAN } from "@/lib/chain";
 import { STOCKS } from "@/lib/stocks";
 
@@ -17,8 +17,11 @@ const when = (t: number, r: Range) => new Date(t).toLocaleString("en-US", r === 
 
 export type Position = { ticker: string; units: number; paid?: number | null; now?: number | null };
 export type Market = { ticker: string; price: number | null; ref: number | null };
+/** Selling from the signed-in wallet: `send` asks the wallet to sign the calls and resolves once Base confirms them. */
+export type Sell = { account: string; send: (calls: { to: string; data: string }[]) => Promise<void>; onSold: () => void };
+type Quote = { units: number; quoted: number; min: number; stale: boolean; calls: { to: string; data: string }[] };
 
-export function StockSheet({ position, market, onClose }: { position: Position | null; market?: Market; onClose: () => void }) {
+export function StockSheet({ position, market, onClose, sell }: { position: Position | null; market?: Market; onClose: () => void; sell?: Sell }) {
   const [range, setRange] = useState<Range>("1d");
   const [points, setPoints] = useState<[number, number][] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -58,10 +61,48 @@ export function StockSheet({ position, market, onClose }: { position: Position |
             <div><dt>Change</dt><dd>{p.paid && p.now ? pct(p.now / p.paid - 1) : "-"}</dd></div>
             {market?.ref ? <div><dt>Chainlink price</dt><dd>{usd(market.ref)}</dd></div> : null}
           </dl>
+          {sell && <SellBox key={t} ticker={t} sell={sell} onDone={onClose} />}
           {stock && <a className="link" href={`${BASESCAN}/token/${stock.token}`} target="_blank" rel="noreferrer">View {t}c on Basescan<ArrowSquareOut className="icon" size={14} aria-hidden /></a>}
         </>
       )}
     </Sheet>
+  );
+}
+
+/** Sell some or all of one stock for USDC, signed by the user's own wallet; Nest only prices it (/api/sell). */
+function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone: () => void }) {
+  const [share, setShare] = useState<25 | 50 | 100 | null>(null);
+  const [quote, setQuote] = useState<Quote | string | null>(null); // a string is why it can't be sold now
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!share) return;
+    let live = true;
+    setQuote(null);
+    fetch("/api/sell", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account: sell.account, ticker, share }) })
+      .then(async (r) => { const j = await r.json(); if (live) setQuote(r.ok ? j : j.error ?? "Unable to price this sale. Try again."); })
+      .catch(() => live && setQuote("Unable to price this sale. Try again."));
+    return () => { live = false; };
+  }, [share, ticker, sell.account]);
+  const q = typeof quote === "object" ? quote : null;
+  const go = async () => {
+    if (!q) return;
+    setBusy(true);
+    try {
+      await sell.send(q.calls);
+      toast(`Sold ${q.units.toFixed(5)} ${ticker}c. The USDC is in your wallet.`);
+      sell.onSold(); onDone();
+    } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="sell-box" aria-labelledby="sell-title">
+      <h3 className="t-label" id="sell-title">Sell for USDC</h3>
+      <div className="track" role="group" aria-label="How much to sell">
+        {([[25, "25%"], [50, "Half"], [100, "All"]] as const).map(([n, label]) => <button key={n} aria-pressed={share === n} onClick={() => setShare(n)} disabled={busy}>{label}</button>)}
+      </div>
+      {share && (typeof quote === "string" ? <p className="t-body-sm sell-error" role="alert">{quote}</p>
+        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
+      {q && <button className="btn btn-secondary" onClick={go} disabled={busy}>{busy ? <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />Waiting for your wallet…</> : `Sell ${share === 100 ? "all" : `${share}%`} for USDC`}</button>}
+    </section>
   );
 }
 

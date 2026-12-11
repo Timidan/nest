@@ -1024,3 +1024,7 @@ main[tabindex="-1"]:focus { outline: none; } /* the skip link's target, not a co
 .index-days { cursor: help; }
 .gift-wait { display: inline-flex; align-items: center; gap: 6px; }
 .howto li[data-done] { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-vis); }
+.sell-box { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+.sell-box .btn { justify-self: start; }
+.sell-error { color: var(--error); }
+@media (pointer: coarse) { .sell-box .btn { justify-self: stretch; } }

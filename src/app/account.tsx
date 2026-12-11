@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react";
 import { NestMark, Wordmark } from "./brand";
 import { Rehearsal } from "./rehearsal";
-import { StockSheet, type Market } from "./stock";
+import { StockSheet, type Market, type Sell } from "./stock";
 import { driftBps, plan, weightsOf } from "../../skills/nest/scripts/lib/engine.mjs";
 import { copy, Meter, Money, Sheet, Skeleton, Steps, Tip, TipProvider, toast, TokenIcon, Usdc, walletError, type Step } from "./ui";
 import { PICKABLE, planInvestment, WEIGHT_DEFAULT, WEIGHT_MAX, WEIGHT_MIN } from "@/lib/rules";
@@ -879,7 +879,7 @@ const COLS = ["Stock", "Tokens", "Paid", "Now", "Change", "Mix"]; // a token can
 /** A rule's picks as target shares (its relative weights, 5 when unset), the way the operator plans buys. */
 export const ruleTargets = (rule: RuleDraft) => { const total = rule.picked.reduce((s, t) => s + (rule.weights?.[t] ?? WEIGHT_DEFAULT), 0); return Object.fromEntries(rule.picked.map((t) => [t, (rule.weights?.[t] ?? WEIGHT_DEFAULT) / total])); };
 /** Holdings: sort by any column. Paid and now are shown when known. */
-export function Holdings({ rows, market, targets, selling, onSelling, title = "Your stocks", titleLink, compact }: { rows: Holding[]; market?: Market[]; targets?: Record<string, number>; selling?: Selling; onSelling?: (what: SellingAction) => Promise<string | void>; title?: string; titleLink?: React.ReactNode; compact?: boolean }) {
+export function Holdings({ rows, market, targets, selling, onSelling, sell, title = "Your stocks", titleLink, compact }: { rows: Holding[]; market?: Market[]; targets?: Record<string, number>; selling?: Selling; onSelling?: (what: SellingAction) => Promise<string | void>; sell?: Sell; title?: string; titleLink?: React.ReactNode; compact?: boolean }) {
   const [open, setOpen] = useState<string | null>(null); // the stock whose details are open
   const [mixOpen, setMixOpen] = useState(false);
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 }>({ col: 3, dir: -1 });
@@ -942,7 +942,7 @@ export function Holdings({ rows, market, targets, selling, onSelling, title = "Y
           </li>
         ))}
       </ul>
-      <StockSheet position={rows.find((h) => h.ticker === open) ?? null} market={market?.find((m) => m.ticker === open)} onClose={() => setOpen(null)} />
+      <StockSheet position={rows.find((h) => h.ticker === open) ?? null} market={market?.find((m) => m.ticker === open)} onClose={() => setOpen(null)} sell={sell} />
       {targets && <MixSheet open={mixOpen} onClose={() => setMixOpen(false)} values={values} targets={targets} selling={selling} onSelling={onSelling} />}
     </section>
   );
