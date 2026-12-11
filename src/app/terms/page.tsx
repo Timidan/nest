@@ -45,7 +45,7 @@ export default function Terms() {
 
         <section className="panel" aria-labelledby="t-cost">
           <h2 className="t-title" id="t-cost">Cost</h2>
-          <p>Nest charges no fee and pays the network fee for each buy. The trading pool takes its own fee as part of the price you get.</p>
+          <p>Nest charges no fee and pays the network fee for each buy it makes; an agent you approve pays its own network fee. The trading pool takes its own fee as part of the price you get.</p>
         </section>
 
         <section className="panel" aria-labelledby="t-privacy">

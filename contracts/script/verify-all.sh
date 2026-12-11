@@ -32,4 +32,7 @@ v 0x0D07997A5789d7B92A5be6EbF8d7098A04195BEF src/PrivatePool.sol:PayBox "${LIBS[
 v "$ROUTER" src/StockRouter.sol:StockRouter \
   --constructor-args "$(cast abi-encode 'c(address,address,address,address)' $SPM $USDC 0x9CB220581b91b0C83223012FE69688b92aD07a76 0x4FF1c41A25282a8928efaCC0C151ED597B5f84F4)"
 v 0xe91D5807CB4a691bA91e56e05332c26649E1BC7b src/NestRebalancer.sol:NestRebalancer --constructor-args "$(cast abi-encode 'c(address)' $ROUTER)"
+v 0x9d1176C6540368dae24a37d651F5fA19D5660Ce7 src/NestAgents.sol:NestAgents \
+  --constructor-args "$(cast abi-encode 'c(address,address,address)' $ROUTER 0xe91D5807CB4a691bA91e56e05332c26649E1BC7b 0x4FF1c41A25282a8928efaCC0C151ED597B5f84F4)"
+v 0xC629c00487BaC0B7D33C65846d1f1Bf9111835b3 src/NestSeller.sol:NestSeller --constructor-args "$(cast abi-encode 'c(address)' $ROUTER)"
 exit $failed

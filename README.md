@@ -31,8 +31,8 @@ Every number below is read from Base mainnet or from this repository. The transa
 | | |
 |---|---|
 | Live | [nest.timidan.xyz](https://nest.timidan.xyz), on Base mainnet since 8 Dec 2026. Desktop and a phone layout of its own |
-| Contracts | StockRouter, PrivatePool (with its PLONK verifier) and NestRebalancer, source verified on Basescan and Sourcify; NestAgents (agent seats, 10 Dec) and NestSeller (selling to USDC, 11 Dec), each checked byte for byte against this repository's build. All on Base mainnet |
-| Usage (11 Dec) | 4 accounts (1 team, 3 outside); 9 payments, $5.29; 9 buys by Nest, $3.48 (outside: 2 buys, $0.52, 2 wallets); 1 buy by Bankr from its seat, $1.46; 3 sales to USDC, $1.99. Small, and real: each one is on Base |
+| Contracts | StockRouter, PrivatePool (with its PLONK verifier), NestRebalancer, NestAgents (agent seats, 10 Dec) and NestSeller (selling to USDC, 11 Dec), all on Base mainnet and all source verified on Sourcify; the first three on Basescan too |
+| Usage (11 Dec) | Small, and all on Base. 4 accounts saved a rule (1 team, 3 outside). 9 USDC arrivals, $5.29: 3 sign-up eggs, 3 pool payouts of one $0.75 private payment, 1 direct $2 payment, and 2 of the team's own sale proceeds (reinvested by mistake before an 11 Dec fix). 9 buys by Nest, $3.48, for 3 wallets; the 2 outside wallets ($0.52) were both funded by eggs and have not paid in again yet. 1 buy by Bankr from its seat ($1.46), 1 rebalance, 3 sales to USDC ($1.99) |
 | Private pay | One $0.75 payment through the pool: swept into three notes, each paid out with a zero-knowledge proof, then invested by the rule |
 | Built on | Base Account (passkeys), Coinbase spend permissions, Builder Codes (`bc_q71lm5s5`), Coinbase stock tokens, Aerodrome Slipstream, Chainlink stock feeds |
 | Works with | Telegram ([@nest_base_bot](https://t.me/nest_base_bot)) and Bankr agents: [the Nest skill](https://github.com/Timidan/nest-skill) ([submitted to Bankr's catalog](https://github.com/BankrBot/skills/pull/920)) and agent seats |
@@ -44,7 +44,7 @@ Freelancers and remote workers paid in USDC have a wallet full of dollars and no
 
 ## What Nest does
 
-You sign one rule: how much of each payment to keep, which stocks to buy, and the most Nest may invest in a week. From then on every USDC payment that lands in your wallet is split by that rule within about a minute. The invested share buys Coinbase's stock tokens and the stock arrives in the same wallet. Clients can pay through a private link, so no transfer goes straight from them to you. Telegram tells you as it happens. Selling a stock back to USDC is one signature, and Nest pays the fee. An agent you approve, Bankr first, can invest for you from the same wallet. Turning it off is a free signature.
+You sign one rule: how much of each payment to keep, which stocks to buy, and the most Nest may invest in a week. From then on every USDC payment that lands in your wallet is split by that rule, usually within a minute. The invested share buys Coinbase's stock tokens and the stock arrives in the same wallet. Clients can pay through a private link, so no transfer goes straight from them to you. Telegram tells you as it happens. Selling a stock back to USDC is one signature, and Nest pays the fee. An agent you approve, Bankr first, can invest for you from the same wallet. Turning it off is a free signature.
 
 ## Product
 
@@ -58,7 +58,7 @@ From the film (92 seconds; the pictures are drawn from the real payment below):
 | | | |
 |---|---|---|
 | <img src="docs/private-pool.jpg" alt="A payment reaches the wallet through the zero-knowledge pool" width="285" /> | <img src="docs/buy.jpg" alt="Chainlink checks the price, Aerodrome swaps" width="285" /> | <img src="docs/rebalance.jpg" alt="Rebalancing the mix back to 50/50" width="285" /> |
-| The $0.75 payment through the pool | The $0.125 buy: 0.00053 ANTc and 0.00047 NVDAc | Rebalancing, illustrated from the account's real 53/47 mix (no sale has run yet) |
+| The $0.75 payment through the pool | The $0.125 buy: 0.00053 ANTc and 0.00047 NVDAc | Rebalancing, illustrated from the account's real 53/47 mix (one real rebalance has since run: see Proof) |
 
 <img src="docs/film-telegram.jpg" alt="Nest's Telegram bot reporting a landed payment and the buy it made" width="560" />
 
@@ -96,6 +96,7 @@ Same wallet. After the router's operator was switched to NestAgents (block 68721
 | Bankr's wallet [`0xA379…b26F`](https://basescan.org/address/0xA379d25b2289Fb92955f5B76c74CE0C72c7db26F), asked in chat to invest from its seat, buys $1.46 of Anthropic for the Nest wallet, paid with the Nest wallet's own USDC through its spend permission. The ANTc goes straight to the Nest wallet; Bankr's wallet pays only gas | [`0xc6c98e…`](https://basescan.org/tx/0xc6c98e9bc4cb5962cd92521ddbf2e3e90a926cccaa8498351d1788962361e83b) |
 | The wallet signs a one-time sell order (no transaction, no fee); Nest's operator sends it: 0.00460 ANTc sold for $0.52, all of it to the wallet | [`0xf323da…`](https://basescan.org/tx/0xf323da621f47e402b8df875aa8cd841946e5d7690119816dba597a3717ad32b8) |
 | The same for 0.00420 NVDAc, sold for $0.52 | [`0xf8a8b0…`](https://basescan.org/tx/0xf8a8b07da36354dcb996b1fde2d892c6a2bbc731a045a4572730d0353b403377) |
+| The first rebalance on mainnet, sent by Nest's server through the seat: 0.00018689 ANTc (over target) sold for $0.021056, and $0.020950 of it bought 0.00016814 NVDAc (under target), all in the same transaction | [`0x176838…`](https://basescan.org/tx/0x17683856156a7824deb1afbd9491f075c152cff0fc449c39b1c5777bfaf5c257) |
 
 Bankr's transaction carries Nest's builder code and, after it, Bankr's own.
 
@@ -119,8 +120,8 @@ Deploying the router and allowlisting its 11 pools cost 0.0000269 ETH; the rebal
 
 ### Not proven yet
 
-- Much outside use. Three outside wallets have signed in and two have been bought for, $0.52 in all; every transaction listed above is the team's.
-- A sale by the rebalancer on mainnet (it is deployed and rehearsed against live state, not yet run).
+- Much outside use. Three outside wallets have saved a rule and two have been bought for, $0.52 in all, both funded by sign-up eggs; neither has paid in again yet. Every transaction listed above is the team's.
+- Rebalancing on a schedule, unattended: one rebalance has run on mainnet, and it is tiny.
 - The builder code showing as credited on Base's dashboard, and which code Base credits for a transaction that carries two.
 
 **Try it without a wallet.** On the home page, set a rule and press **Try it on Base**. One payment runs through Nest's contract on Base's live state (`eth_simulateV1`: the real Aerodrome pools, Coinbase stock tokens and Chainlink feeds at that block) and the page shows the tokens it buys, the price paid and the Chainlink price beside it. Nothing is sent or saved. Signed in, it starts from what your wallet already holds, so it shows where your next payment goes.
@@ -144,7 +145,7 @@ How private it is depends on how many people use the pool. In a simulation, with
 
 - **Indexes:** AI, Big tech and Frontier, at equal weight, each member with a Chainlink feed and a deep Aerodrome pool. Follow one in a tap; it fills the rule.
 - **Rebalancing with new pay (live):** every payment buys the stocks furthest below the rule's target first, so the mix drifts back without selling. Your stocks shows each stock's share against target and where the next payments go.
-- **Rebalancing with sales (deployed 8 Dec, first live run pending):** `NestRebalancer` sells some of a stock that is over target and, in the same transaction, buys stocks of the user's own signed mix with at least 99% of the proceeds, all delivered to the user's wallet. Valued at Chainlink prices, the sold stock must start over its target and each bought stock under its own, none may cross its target, and the wallet must end closer to its signed weights: it can only move a user toward their own mix, never to cash or away from it. It works under a weekly sell limit the user signs per stock, at no worse than 3% from a Chainlink price updated in the last 6 hours. It has no owner; pools, feeds, operator and pause come from the router. In the app, Your stocks → "N points off your mix" → Allow selling signs one weekly limit per held stock (a quarter of it, 90 days); the operator then rebalances at most once a week, or when you press Rebalance now, and pays the gas. Stop selling cancels the limits on chain.
+- **Rebalancing with sales (deployed 8 Dec, first mainnet run 11 Dec, [`0x176838…`](https://basescan.org/tx/0x17683856156a7824deb1afbd9491f075c152cff0fc449c39b1c5777bfaf5c257)):** `NestRebalancer` sells some of a stock that is over target and, in the same transaction, buys stocks of the user's own signed mix with at least 99% of the proceeds, all delivered to the user's wallet. Valued at Chainlink prices, the sold stock must start over its target and each bought stock under its own, none may cross its target, and the wallet must end closer to its signed weights: it can only move a user toward their own mix, never to cash or away from it. It works under a weekly sell limit the user signs per stock, at no worse than 3% from a Chainlink price updated in the last 6 hours. It has no owner; pools, feeds, operator and pause come from the router. In the app, Your stocks → "N points off your mix" → Allow selling signs one weekly limit per held stock (a quarter of it, 90 days); the operator then rebalances at most once a week, or when you press Rebalance now, and pays the gas. Stop selling cancels the limits on chain.
 
 ## Agent seats: a wallet you can hand to an agent
 
@@ -156,7 +157,7 @@ With the Nest skill installed, a Bankr user says "invest $2 of my Nest's USDC fr
 
 ## Selling back to USDC
 
-Open a stock under Your stocks, choose 25%, Half or All, and press Sell. Nest prices the sale on live Base, and your wallet signs a one-time order: a spend permission for `NestSeller` covering exactly those shares, with the least USDC you accept, paid only to your wallet, good for an hour. Signing costs nothing. Nest's operator sends it and pays the gas: in one transaction `NestSeller` approves the order with your signature, sells on the router's pool and sends every USDC to your wallet. It refuses less than your signed minimum or the Chainlink floor (3% under a fresh price, 8% when markets are closed), an order run twice, an expired order and a borrowed signature. It has no owner. Sale proceeds are never treated as pay, and Activity lists each sale.
+Open a stock under Your stocks, choose 25%, Half or All, and press Sell. Nest prices the sale on live Base, and your wallet signs a one-time order: a spend permission for `NestSeller` covering exactly those shares, with the least USDC you accept, paid only to your wallet, good for an hour. Signing costs nothing. Nest's operator sends it and pays the gas: in one transaction `NestSeller` approves the order with your signature, sells on the router's pool and sends every USDC to your wallet. It refuses less than your signed minimum or the Chainlink floor (3% under a fresh price, 8% when markets are closed), an order run twice, an expired order and a borrowed signature. It has no owner. Since 11 Dec sale proceeds are not treated as pay (the first two sales were, and their USDC was reinvested), and Activity lists each sale.
 
 ## Telegram and Bankr
 
@@ -170,7 +171,7 @@ Open a stock under Your stocks, choose 25%, Half or All, and press Sell. Nest pr
 | Coinbase tokenized stocks | The stocks bought. Delivered with `transferWithMemo` so each buy is traceable to the payment that caused it. |
 | Base Account (passkey smart wallet) | Sign-in and self-custody. `@base-org/account`. |
 | Spend permissions (`SpendPermissionManager`) | The weekly limit the user signs. The router can never take more. |
-| Builder Codes (ERC-8021) | `bc_q71lm5s5` is appended to every transaction Nest sends: approving a permission, each buy, each revoke and each rebalance. Pay-link payments carry it too. |
+| Builder Codes (ERC-8021) | `bc_q71lm5s5` is appended to every transaction Nest's operator sends (approving a permission, each buy, sale, revoke and rebalance), to pay-link payments, and to the Bankr skill's buys. The private pool's payouts do not carry it. |
 | Base Pay (`pay()`) | Pay links: a client pays USDC into a Nest account from their own Base Account. |
 | Aerodrome Slipstream | Where the stock is bought: each stock's deepest USDC pool, taken from the pool factory. |
 | Chainlink stock price feeds | The price floor inside the contracts. |
@@ -197,7 +198,7 @@ Known limit: the floor is measured against the feed's last price. The feeds run 
 
 - **An agent can act only for a wallet that seated it**, only with the rights it was given, and only through the router or rebalancer's own checks above. The wallet removes it with one call.
 - **A sale goes only to the wallet that signed it**, for exactly the shares signed, at no less than the signed minimum or the Chainlink floor, once. An order is approved and carried out in the same transaction, so it is never approved on chain ahead of its sale for anyone to trade around.
-- Known limit: an agent is not held to the weights or the cash share, and while markets are closed it may buy at up to 8% over the last Chainlink price, like the operator.
+- Known limit: an agent is not held to the weights or the cash share, and while markets are closed it may buy at up to about 8.7% over the last Chainlink price, like the operator.
 
 ### What Nest's own operator does (a thief would not)
 
@@ -244,7 +245,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-`/` is the landing page (the rule you can try, usage, indexes, Bankr), `/app` the app (without a wallet it asks you to connect), `/pay/<address>` a pay page, `/terms` the terms and what is stored, `/design` the component gallery. The operator runs with `node src/lib/operator.ts`; without `OPERATOR_KEY` it is a dry run that records and plans payments and sends nothing. The payout worker is `src/lib/payout.ts` and the Telegram bot `src/lib/telegram.ts`.
+`/` is the landing page (the rule you can try, usage, indexes, Bankr), `/app` the app (without a wallet it asks you to connect), `/pay/<address>` a pay page, `/terms` the terms and what is stored, `/design` the component gallery (local development only; production returns 404). The operator runs with `node src/lib/operator.ts`; without `OPERATOR_KEY` it is a dry run that records and plans payments and sends nothing. The payout worker is `src/lib/payout.ts` and the Telegram bot `src/lib/telegram.ts`.
 
 Going live is in [DEPLOY.md](DEPLOY.md), in order: rehearse, deploy the router with the owner's key (kept in Foundry's keystore, and different from the operator's), check it on Base, run one real payment, then host with Docker Compose (`compose.yaml`: web, operator, payout and Telegram).
 
