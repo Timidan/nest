@@ -107,11 +107,12 @@ function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone:
   return (
     <section className="sell-box" aria-labelledby="sell-title">
       <h3 className="t-label" id="sell-title">Sell for USDC</h3>
+      <p className="t-meta">At least $0.50 a sale. Nest pays the network fee.</p>
       <div className="track" role="group" aria-label="How much to sell">
         {([[25, "25%"], [50, "Half"], [100, "All"]] as const).map(([n, label]) => <button key={n} aria-pressed={share === n} onClick={() => setShare(n)} disabled={busy}>{label}</button>)}
       </div>
       {share && (typeof quote === "string" ? <p className="t-body-sm sell-error" role="alert">{quote}</p>
-        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{" Nest pays the network fee."}{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
+        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
       {q && <button className="btn btn-secondary" onClick={go} disabled={busy}>{busy ? <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />Selling…</> : `Sell ${share === 100 ? "all" : `${share}%`} for USDC`}</button>}
     </section>
   );

@@ -202,6 +202,13 @@ export function Steps({ steps }: { steps: Step[] }) {
   );
 }
 
+/** Links into the app carry the page's ?basket= (an index followed on the landing page), so the rule opens with it. */
+export function toApp(e: React.MouseEvent) {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !location.search) return;
+  e.preventDefault();
+  location.assign(`/app${location.search}`);
+}
+
 /** An error whose message is ours and safe to show as written: a server refusal or a plain reason. */
 export class Said extends Error {}
 

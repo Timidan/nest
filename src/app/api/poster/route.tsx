@@ -62,7 +62,7 @@ export async function GET(req: Request) {
         <div style={{ display: "flex", flexDirection: "column", marginTop: 36, fontSize: 88, lineHeight: 1.0, letterSpacing: -3, fontWeight: 800 }}>
           <div>I cracked an egg</div>
           <div>for my nest.</div>
-          <div style={{ color: OLIVE }}>It turned into stocks.</div>
+          <div style={{ color: OLIVE }}>My rule turns it into stocks.</div>
         </div>
 
         {/* The moment: the cracked egg, then USDC becoming the opener's own picks, with their split. */}

@@ -755,7 +755,7 @@ function LinkCard({ logo, label, title, line, children }: { logo: string; label:
 export function BankrCard({ skillUrl }: { skillUrl?: string }) {
   const line = skillUrl ? `install the nest skill from ${skillUrl}` : "";
   return (
-    <LinkCard logo="/tokens/BANKR.png" label="Bankr" title="Bankr agent" line="Copy one line into Bankr and your agent can read your Nest and rebalance it.">
+    <LinkCard logo="/tokens/BANKR.png" label="Bankr" title="Bankr agent" line="Copy one line into Bankr. Your agent reads your Nest’s rule and, once you approve it in the app, invests your Nest’s USDC for you.">
       <button className="btn btn-secondary btn-s" disabled={!line} onClick={() => copy(line, "Bankr line")}>
         <Copy className="icon" size={16} aria-hidden />{line ? "Copy Bankr line" : "Bankr: soon"}
       </button>
@@ -780,36 +780,38 @@ async function seatedAgent(account: Hex): Promise<Hex | null> {
  * own colours and says On; an empty one is grey and says Off. Bankr is the first agent seat: once this wallet approves
  * a Bankr wallet on Base, that agent can buy this Nest's picks with its USDC. Telegram is the alerts seat.
  */
-export function Seats({ account, skillUrl, sendTx, bankr, telegram }: { account: Hex; skillUrl?: string; sendTx?: SendTx; bankr: boolean; telegram?: TelegramLink }) {
+export function Seats({ account, skillUrl, sendTx, bankr, ready = true, telegram }: { account: Hex; skillUrl?: string; sendTx?: SendTx; bankr: boolean; ready?: boolean; telegram?: TelegramLink }) {
   const [open, setOpen] = useState<"bankr" | "telegram" | null>(null);
-  const [agent, setAgent] = useState<Hex | null | undefined>(undefined); // undefined: not read (yet), so never shown as empty
+  const [agent, setAgent] = useState<Hex | null | undefined>(undefined); // undefined: not read yet, so never shown as empty
+  const [unread, setUnread] = useState(false); // Base did not answer: said so, with a retry, never shown as Off
   const live = !!(AGENTS && sendTx);
-  useEffect(() => { if (live) seatedAgent(account).then(setAgent, () => setAgent(undefined)); }, [account, live]);
+  const read = () => { setUnread(false); seatedAgent(account).then(setAgent, () => { setAgent(undefined); setUnread(true); }); };
+  useEffect(() => { if (live) read(); }, [account, live]); // eslint-disable-line react-hooks/exhaustive-deps
   const sheet = (id: "bankr" | "telegram") => ({ open: open === id, onOpenChange: (o: boolean) => setOpen(o ? id : null) });
   return (
     <>
       <div className="seats" role="group" aria-label="Agents and alerts">
-        {bankr && <SeatButton logo="/tokens/BANKR.png" name="Bankr" on={!!agent} onClick={() => setOpen("bankr")} />}
-        {telegram && <SeatButton logo="/tokens/TELEGRAM.png" name="Telegram" on={telegram.linked} onClick={() => setOpen("telegram")} />}
+        {bankr && <SeatButton logo="/tokens/BANKR.png" name="Bankr" on={!!agent} state={agent ? "On" : agent === null || !live ? "Off" : ""} onClick={() => setOpen("bankr")} />}
+        {telegram && <SeatButton logo="/tokens/TELEGRAM.png" name="Telegram" on={telegram.linked} state={telegram.linked ? "On" : "Off"} onClick={() => setOpen("telegram")} />}
       </div>
-      {bankr && <Sheet {...sheet("bankr")} title="Bankr agent"><BankrSeat account={account} skillUrl={skillUrl} sendTx={live ? sendTx : undefined} agent={agent} setAgent={setAgent} /></Sheet>}
+      {bankr && <Sheet {...sheet("bankr")} title="Bankr agent"><BankrSeat account={account} skillUrl={skillUrl} sendTx={live ? sendTx : undefined} agent={agent} setAgent={setAgent} unread={unread} retry={read} ready={ready} /></Sheet>}
       {telegram && <Sheet {...sheet("telegram")} title="Telegram alerts"><TelegramSeat {...telegram} /></Sheet>}
     </>
   );
 }
 
-function SeatButton({ logo, name, on, onClick }: { logo: string; name: string; on: boolean; onClick: () => void }) {
+function SeatButton({ logo, name, on, state, onClick }: { logo: string; name: string; on: boolean; state: string; onClick: () => void }) {
   return (
     <button type="button" className="seat" data-on={on || undefined} onClick={onClick}>
       {/* eslint-disable-next-line @next/next/no-img-element -- a 40px static logo */}
       <img src={logo} width={20} height={20} alt="" />
-      {name}<span className="seat-state">{on ? "On" : "Off"}</span>
+      {name}{state && <span className="seat-state">{state}</span>}
     </button>
   );
 }
 
 /** The Bankr seat: the line for the agent, then (once seats are live) approve its wallet or remove it, one wallet transaction each. */
-function BankrSeat({ account, skillUrl, sendTx, agent, setAgent }: { account: Hex; skillUrl?: string; sendTx?: SendTx; agent: Hex | null | undefined; setAgent: (a: Hex | null) => void }) {
+function BankrSeat({ account, skillUrl, sendTx, agent, setAgent, unread, retry, ready }: { account: Hex; skillUrl?: string; sendTx?: SendTx; agent: Hex | null | undefined; setAgent: (a: Hex | null) => void; unread: boolean; retry: () => void; ready: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const line = skillUrl ? `install the nest skill from ${skillUrl} and connect it to my Nest ${account}` : "";
@@ -817,10 +819,12 @@ function BankrSeat({ account, skillUrl, sendTx, agent, setAgent }: { account: He
     setBusy(true);
     try {
       await sendTx!({ from: account, to: AGENTS!, data: encodeFunctionData({ abi: agentsAbi, functionName: "setAgent", args: [who, rights] }) });
-      for (let i = 0; i < 20; i++) { // until Base shows it
-        if ((await publicClient.readContract({ address: AGENTS!, abi: agentsAbi, functionName: "rightsOf", args: [account, who] })) === rights) break;
-        await new Promise((r) => setTimeout(r, 1500));
+      let seen = false;
+      for (let i = 0; i < 20 && !seen; i++) { // until Base shows it
+        seen = (await publicClient.readContract({ address: AGENTS!, abi: agentsAbi, functionName: "rightsOf", args: [account, who] }).catch(() => -1)) === rights;
+        if (!seen) await new Promise((r) => setTimeout(r, 1500));
       }
+      if (!seen) { toast("Sent. Base has not shown it yet; this updates once it does."); setTimeout(retry, 15_000); return; }
       setAgent(rights ? who : null); setText("");
       toast(rights ? "Bankr is on. It can buy your picks with this Nest’s USDC." : "Bankr is off. That wallet can no longer buy for this Nest.");
     } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
@@ -833,7 +837,9 @@ function BankrSeat({ account, skillUrl, sendTx, agent, setAgent }: { account: He
           <dt>Can</dt><dd>Buy your picks with this Nest’s USDC. The stock lands here; Bankr pays the gas.</dd>
           <dt>Can’t</dt><dd>Send money anywhere else, buy other stocks, or sell.</dd>
         </dl>
-      ) : <p className="t-body-sm">Copy one line into Bankr and your agent can read your Nest and rebalance it.</p>}
+      ) : <p className="t-body-sm">Copy one line into Bankr. Your agent reads your Nest’s rule.</p>}
+      {sendTx && !ready && <p className="t-meta">Bankr can buy for this Nest once its rule is on Base, which happens with Nest’s first buy. You can approve it now.</p>}
+      {sendTx && unread && <p className="row"><span className="t-meta">Unable to read Bankr’s seat from Base.</span><button className="link-btn" onClick={retry}>Try again</button></p>}
       <button className="btn btn-secondary btn-s" disabled={!line} onClick={() => copy(line, "Bankr line")}>
         <Copy className="icon" size={16} aria-hidden />{line ? "Copy Bankr line" : "Bankr: soon"}
       </button>

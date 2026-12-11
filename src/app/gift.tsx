@@ -5,7 +5,7 @@
 // cannot do), where the gift goes, then the egg cracking. The amount is drawn on the server (src/lib/gift.ts); the reels only show it.
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, ArrowSquareOut, Check, CircleNotch, DownloadSimple, Egg, EggCrack, ShieldCheck, XLogo } from "@phosphor-icons/react";
-import { Notice, Sheet, TokenIcon } from "./ui";
+import { Notice, Sheet, toApp, TokenIcon } from "./ui";
 import { BASE_D, RIM_D } from "./mark-animation";
 import { BASESCAN } from "@/lib/chain";
 
@@ -22,7 +22,7 @@ function shareText(amount: number, invest: number, picks: string[]) {
   // Tickers, at most three named, so the post stays well under 280 characters with the quoted link.
   const shown = picks.slice(0, 3), more = picks.length - shown.length;
   const list = more > 0 ? `${shown.join(", ")} and ${more} more` : shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : shown[0];
-  return `cracked an egg for my nest on base mainnet: ${amount.toFixed(2)} usdc, and my rule put ${((amount * invest) / 100).toFixed(2)} of it straight into ${list} stock tokens.\n\neggs still left. make a nest wallet, set a rule, crack one for your nest: nest.timidan.xyz\n\n@buildonbase`;
+  return `cracked an egg for my nest on base mainnet: ${amount.toFixed(2)} usdc. my rule invests ${invest}% of what lands into ${list} stock tokens.\n\neggs still left. make a nest wallet, set a rule, crack one for your nest: nest.timidan.xyz\n\n@buildonbase`;
 }
 const intent = (text: string) => `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(QUOTED)}`;
 
@@ -95,7 +95,7 @@ export function GiftStrip() {
   const s = useGift();
   if (s && (!s.total || !s.left)) return null;
   return (
-    <a className="gift-strip" href="/app" aria-label={s ? `${s.left} of ${s.total} eggs of USDC left on Base mainnet. Crack one for your nest` : "Eggs of USDC on Base mainnet"}>
+    <a className="gift-strip" href="/app" onClick={toApp} aria-label={s ? `${s.left} of ${s.total} eggs of USDC left on Base mainnet. Crack one for your nest` : "Eggs of USDC on Base mainnet"}>
       <Egg className="icon" size={18} weight="fill" aria-hidden />
       <span>{s ? <><b className="t-data">{s.left} of {s.total}</b> eggs of USDC left on Base mainnet. Crack one for your nest</> : "Eggs of USDC on Base mainnet"}</span>
       <span className="gift-strip-go">Claim yours <ArrowRight className="icon" size={16} weight="bold" aria-hidden /></span>
@@ -114,7 +114,7 @@ export function GiftEvent() {
         <div className="ge-copy">
           <h2 className="ge-title">{s.left ? "Crack an egg for your nest" : "Every egg has been cracked"}</h2>
           <p className="t-body-sm">{s.left ? <>{s.total} eggs of USDC on <span className="ge-base"><TokenIcon ticker="BASE" size={16} />Base mainnet</span>. Make a Nest wallet, set your rule, crack one: your rule turns the USDC inside into stock tokens.</> : "Thanks to everyone who stress-tested Nest."}</p>
-          {s.left > 0 && <a className="btn btn-primary" href="/app"><Egg className="icon" size={18} weight="bold" aria-hidden />Crack an egg</a>}
+          {s.left > 0 && <a className="btn btn-primary" href="/app" onClick={toApp}><Egg className="icon" size={18} weight="bold" aria-hidden />Crack an egg</a>}
         </div>
         <div className="ge-count" aria-live="polite">
           <span className="ge-left">{s.left}</span>

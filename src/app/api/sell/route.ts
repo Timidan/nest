@@ -75,7 +75,7 @@ export async function POST(req: Request) {
       : `Base refused this sale in a trial run, so nothing was sent. Try again in a minute.`, 409);
   }
   const quoted = decodeFunctionResult({ abi, functionName: "exactInputSingle", data: sold.returnData });
-  if (quoted < SMALLEST) return fail("Nest sells at least $0.50 at a time. Choose a larger share.");
+  if (quoted < SMALLEST) return fail(share === 100n ? `This holding sells for about $${(Number(quoted) / 1e6).toFixed(2)}, under $0.50, the smallest sale Nest carries out. It stays in your wallet.` : "Nest sells at least $0.50 at a time. Choose a larger share.");
   const near = (quoted * 99n) / 100n; // 1% under the trial fill, never under the Chainlink floor
   const min = near > floor ? near : floor;
   const start = Math.floor(Date.now() / 1000) - 60; // a minute back, for clocks a little ahead of Base

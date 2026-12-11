@@ -7,7 +7,7 @@ import { ModeMark, NestMark } from "./brand";
 import { Ground } from "./ground";
 import { Guarantees, HowItWorks, Indexes, LiveProof, PriceTape, Usage, type Pulse } from "./landing";
 import { stringToHex, type Hex } from "viem";
-import { Address, copy, Notice, Said, Sheet, Skeleton, TipProvider, Toaster, toast, TokenIcon, walletError } from "./ui";
+import { Address, copy, Notice, Said, Sheet, Skeleton, TipProvider, Toaster, toast, TokenIcon, walletError, toApp } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
 import { GiftCard, GiftEvent, GiftModal, GiftStrip, giftStatus, type GiftStatus } from "./gift";
 import { SendSheet } from "./send";
@@ -270,7 +270,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
           </nav>
         )}
         right={area === "landing" ? (
-          <a className="btn btn-primary btn-s" href="/app">Open app</a>
+          <a className="btn btn-primary btn-s" href="/app" onClick={toApp}>Open app</a>
         ) : account ? (
           <>
             <Address value={account} />
@@ -305,7 +305,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <section className="section closing" aria-label="Open the app">
             <div className="closing-cta">
               <div><h2 className="t-heading">Your next payment can invest itself.</h2><p className="t-body-sm">Sign in with a Base passkey. Nothing to install.</p></div>
-              <a className="btn btn-primary" href="/app">Open app</a>
+              <a className="btn btn-primary" href="/app" onClick={toApp}>Open app</a>
             </div>
             {!pulse?.router && <Notice title="Not live on Base yet." />}
             {sample && (
@@ -319,7 +319,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
             )}
           </section>
           <div className="phone-cta" data-on={pastHero || undefined} aria-hidden={!pastHero}>
-            <a className="btn btn-primary" href="/app" tabIndex={pastHero ? undefined : -1}>Open app</a>
+            <a className="btn btn-primary" href="/app" onClick={toApp} tabIndex={pastHero ? undefined : -1}>Open app</a>
           </div>
         </main>
       ) : !account ? (
@@ -427,9 +427,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
                 ) : <div className="stack-s">{[0, 1, 2].map((i) => <Skeleton key={i} h={44} />)}</div>}
               </section>}
           </div>
-          {on && (view!.permission!.approved || view!.telegram) && (
+          {on && (
             <div className="tabpane" data-tab="home">
-              <Seats account={account as `0x${string}`} skillUrl={process.env.NEXT_PUBLIC_BANKR_SKILL_URL} bankr={!!view!.permission!.approved} /* the skill reads the rule from Base: approved there at Nest's first buy */
+              <Seats account={account as `0x${string}`} skillUrl={process.env.NEXT_PUBLIC_BANKR_SKILL_URL} bankr ready={!!view!.permission!.approved} /* the skill reads the rule from Base: approved there at Nest's first buy */
                 sendTx={async (tx) => (await provider()).request({ method: "eth_sendTransaction", params: [tx] })}
                 telegram={view!.telegram ? { linked: view!.telegram.linked, onConnect: () => telegram("connect"), onDisconnect: async () => { await telegram("disconnect"); } } : undefined} />
             </div>
