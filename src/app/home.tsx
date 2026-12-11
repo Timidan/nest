@@ -119,6 +119,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
       setView(v);
       setLoadFailed(false);
       if (seen.current) for (const p of v.payments) {
+        if (p.id.startsWith("sale:")) continue; // the sell box says how its sale went
         const before = seen.current.get(p.id);
         if (!before) toast(p.state === "investing" ? `Payment landed. Investing ${p.line}.` : p.state === "invested" ? `Payment landed. Invested ${p.line}.` : p.state === "landed" ? `Payment landed: ${p.line}.` : `Payment landed. ${p.line}`);
         else if (before !== "invested" && p.state === "invested") toast(`Invested ${p.line}.`);

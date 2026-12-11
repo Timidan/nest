@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  ArrowClockwise, ArrowDownLeft, ArrowsLeftRight, CaretDown, CaretRight, Copy, Moon, Sun, PaperPlaneTilt, CaretUp, Check, CheckCircle, CircleNotch, Fingerprint, LinkSimple, PencilSimple,
+  ArrowClockwise, ArrowDownLeft, ArrowUpRight, ArrowsLeftRight, CaretDown, CaretRight, Copy, Moon, Sun, PaperPlaneTilt, CaretUp, Check, CheckCircle, CircleNotch, Fingerprint, LinkSimple, PencilSimple,
   ShieldCheck, SlidersHorizontal, XCircle,
 } from "@phosphor-icons/react";
 import { NestMark, Wordmark } from "./brand";
@@ -22,7 +22,7 @@ import { encodeFunctionData, getAddress, isAddress, type Hex } from "viem";
 export const settleWait = (seconds?: number | null) => (seconds ? `about ${Math.max(2, Math.round((60 + seconds) / 60))} minutes` : "a few minutes");
 // keep in %, limit in whole dollars, weights relative; settled: wait for Base to settle a payment before buying it
 export type RuleDraft = { keep: number; picked: string[]; weights?: Record<string, number>; limit: number; settled?: boolean };
-export type PayState = "investing" | "invested" | "kept" | "landed" | "failed" | "rebalancing" | "rebalanced" | "unchanged";
+export type PayState = "investing" | "invested" | "kept" | "landed" | "failed" | "rebalancing" | "rebalanced" | "unchanged" | "selling" | "sold" | "unsold";
 export type { Step };
 export type Payment = { id: string; state: PayState; line: string; amount?: number; rest?: string; at: number; tickers?: string[]; steps: Step[]; note?: string; retry?: boolean };
 export type Holding = { ticker: string; units: number; paid?: number; now?: number };
@@ -596,6 +596,9 @@ const STATE_LOOK: Record<PayState, { word: string; Icon: typeof CheckCircle; ton
   rebalancing: { word: "Rebalancing", Icon: CircleNotch },
   rebalanced: { word: "Rebalanced", Icon: ArrowsLeftRight },
   unchanged: { word: "Not rebalanced", Icon: XCircle, tone: "warning" },
+  selling: { word: "Selling", Icon: CircleNotch },
+  sold: { word: "Sold", Icon: ArrowUpRight },
+  unsold: { word: "Not sold", Icon: XCircle, tone: "warning" },
 };
 
 /** Activity: each payment is a row; opening one shows what happened to it, step by step, with its transactions. */
@@ -618,7 +621,7 @@ export function Activity({ rows, empty, loading, onRetry }: { rows: Payment[]; e
               <li key={p.id}>
                 <button className="tape-row" onClick={() => setOpenId(p.id)} aria-label={`${word}, ${p.line}. Show details`}>
                   <span className="tape-state" style={{ color: tone ? `var(--${tone})` : undefined }}>
-                    <Icon className={`icon${p.state === "investing" || p.state === "rebalancing" ? " spin" : ""}`} size={16} aria-hidden />
+                    <Icon className={`icon${p.state === "investing" || p.state === "rebalancing" || p.state === "selling" ? " spin" : ""}`} size={16} aria-hidden />
                     {word}
                   </span>
                   <TimeAgo at={p.at} />

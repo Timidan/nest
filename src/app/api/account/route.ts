@@ -86,7 +86,20 @@ export async function GET(req: Request) {
     }
     return { ...base, state: "unchanged", line: r.reason ?? "Nothing was sold.", note: "Nothing was sold.", steps: [{ label: "Not rebalanced", detail: r.reason ?? undefined, state: "skipped" }] };
   });
-  const activity = [...payments, ...moves].sort((a, b) => b.at - a.at);
+  // Sales the wallet asked for (through NestSeller), in the same list.
+  type Sale = { hash: string; ticker: string; units: number; min_usdc: number; status: string; reason: string | null; proceeds: number | null; tx_hash: string | null; created_at: number };
+  const sales = (db.prepare("SELECT hash, ticker, units, min_usdc, status, reason, proceeds, tx_hash, created_at FROM sales WHERE account = ? ORDER BY created_at DESC LIMIT 30").all(address) as Sale[]).map((r) => {
+    const sold = `${(r.units / 1e8).toFixed(5)} ${r.ticker}c`, base = { id: `sale:${r.hash}`, at: r.created_at, tickers: [r.ticker] };
+    const signed = { label: "Order signed in your wallet", detail: `${sold}, for at least ${usd(r.min_usdc)}`, state: "done" };
+    const link = r.tx_hash ? `${BASESCAN}/tx/${r.tx_hash}` : undefined;
+    if (r.status === "done")
+      return { ...base, state: "sold", line: `Sold ${sold}`, amount: r.proceeds ?? r.min_usdc, rest: `from ${r.ticker}`,
+        steps: [signed, { label: "Sold on Aerodrome", detail: `${sold} for ${usd(r.proceeds ?? r.min_usdc)}, checked against the Chainlink price`, state: "done", link }, { label: "USDC in your wallet", state: "done" }] };
+    if (r.status === "pending" || r.status === "sent")
+      return { ...base, state: "selling", line: `Selling ${sold}`, steps: [signed, { label: "Selling on Aerodrome", detail: "Nest sends it and pays the network fee", state: "doing", link }] };
+    return { ...base, state: "unsold", line: r.reason ?? "Nothing was sold.", note: "Nothing was sold.", steps: [signed, { label: "Not sold", detail: r.reason ?? undefined, state: "skipped" }] };
+  });
+  const activity = [...payments, ...moves, ...sales].sort((a, b) => b.at - a.at);
 
   // Selling to rebalance, as the Mix sheet shows it: null until the rebalancer is deployed.
   const limits = db.prepare("SELECT ticker, permission, revoked_at, signature FROM sell_limits WHERE account = ? AND revoke_tx IS NULL ORDER BY created_at").all(address) as { ticker: string; permission: string; revoked_at: number | null; signature: string | null }[];

@@ -53,7 +53,8 @@ function activeAccounts(): Active[] {
  * once Base is very unlikely to reorder it.
  */
 async function scan(accounts: Active[]) {
-  const ignore = new Set([ROUTER, SPM, REBALANCER, AGENTS, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
+  const ignore = new Set([ROUTER, SPM, REBALANCER, AGENTS, SELLER, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
+  // SELLER: a sale's proceeds are the user's own money coming back, never pay to invest.
   // ponytail: Aerodrome routers and the Earn vault (the user's own swaps and withdrawals) are not ignored yet; add them when Earn ships.
   const insert = db.prepare("INSERT OR IGNORE INTO deposits (tx_hash, log_index, account, from_address, amount, block_number, at) VALUES (?, ?, ?, ?, ?, ?, ?)");
   const record = async (to: Hex[], first: bigint, last: bigint, advance: boolean) => {
