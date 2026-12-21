@@ -197,12 +197,14 @@ export function getDb() {
 }
 
 /**
- * USDC (base units) Nest invested for an account in the last seven days, across every permission it has had, dated by
- * when Base mined each buy. This is what the weekly limit means: at most this much in any seven days. A new permission
- * starts with a fresh allowance on chain; counting this way keeps a rule change from resetting the week.
+ * USDC (base units) invested for an account in the last seven days, across every permission it has had, dated by
+ * when Base mined each buy: Nest's buys and those an agent made from its seat, which spend the same weekly limit. This is
+ * what the weekly limit means: at most this much in any seven days. A new permission starts with a fresh allowance on
+ * chain; counting this way keeps a rule change from resetting the week.
  */
 export const weekSpend = (account: string, now: number) =>
-  (getDb().prepare("SELECT COALESCE(SUM(usdc_in), 0) AS n FROM investments WHERE account = ? AND status = 'confirmed' AND COALESCE(mined_at, updated_at) > ?")
+  (getDb().prepare(`SELECT (SELECT COALESCE(SUM(usdc_in), 0) FROM investments WHERE account = ?1 AND status = 'confirmed' AND COALESCE(mined_at, updated_at) > ?2)
+    + (SELECT COALESCE(SUM(usdc_in), 0) FROM agent_buys WHERE account = ?1 AND at > ?2) AS n`)
     .get(account, now - 7 * 86_400_000) as { n: number }).n; // `now` is Base's time
 
 // A buy that did not go through is sent at most this many times: three automatic tries, then up to three by hand (/api/retry).

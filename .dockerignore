@@ -5,7 +5,7 @@ node_modules
 data
 research
 docs
-design
+/design
 contracts/out
 contracts/cache
 contracts/lib

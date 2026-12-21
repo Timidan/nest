@@ -515,7 +515,12 @@ function Send({ open, onClose, real }: Props & { real?: SendReal }) {
   const held = real?.assets.find(a => a.id === asset) ?? real?.assets[0];
   const unit = held && held.decimals !== 2 ? held.label : undefined; // dollars need no name
   const max = held?.max ?? available;
-  const show = (n: number) => unit ? `${plain(n, 5)} ${unit}` : price(n);
+  const show = (n: number) => unit ? `${plain(n, held!.decimals)} ${unit}` : price(n); // every decimal the transfer will carry
+  // The chosen asset went (sold or sent elsewhere) while the sheet was open: start again at the amount, so a refresh can
+  // never turn a stock send into a USDC send.
+  useEffect(() => {
+    if (real && !real.assets.some(a => a.id === asset)) { setAsset(real.assets[0]?.id ?? "USDC"); set(""); setDir(0); setStep(0); }
+  }, [real, asset]);
 
   const amount = Number(text);
   const to = who.trim().toLowerCase();
@@ -549,7 +554,7 @@ function Send({ open, onClose, real }: Props & { real?: SendReal }) {
       detail={`${show(amount)} to ${name}`}
       back={step ? () => move(-1) : undefined}
       next={step < 2 ? () => move(1) : undefined}
-      act={real && held ? () => real.send({ asset: held.id, amount: plain(amount, held.decimals), to: who.trim() }) : undefined} // "25." was typed as 25
+      act={real && held?.id === asset ? () => real.send({ asset: held.id, amount: plain(amount, held.decimals), to: who.trim() }) : undefined} // "25." was typed as 25
       label={
         step === 0 ? "Next" :
         step === 1 ? "Review" :

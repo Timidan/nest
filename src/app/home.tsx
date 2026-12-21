@@ -11,12 +11,12 @@ import { RuleSheet, type SavedRule } from "./design/directions/rule-sheet";
 import { Rehearsal } from "./rehearsal";
 import { StockSheet } from "./stock";
 import { Setup } from "./design/directions/setup";
-import { toModel } from "./live-model";
+import { ruleOf, toModel } from "./live-model";
 import { InstallButton } from "./pwa";
 import { isAddress, stringToHex, type Hex } from "viem";
 import { copy, Said, TipProvider, Toaster, toast, walletError, toApp } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
-import { sendAsset } from "./send";
+import { ethOf, NO_ETH, sendAsset } from "./send";
 import { AGENTS, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
 import { LIMITS, MIN_LEG, WEIGHT_DEFAULT } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
@@ -83,6 +83,7 @@ const phoneBrowser = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Safa
 
 export function Home({ area }: { area: "landing" | "app" }) {
   const [account, setAccount] = useState<string | null>(null);
+  const current = useRef<string | null>(null); // the account whose view is on screen: a late answer for another one is dropped
   const [ready, setReady] = useState(false); // false until we know whether this browser is signed in
   const [view, setView] = useState<View | null>(null);
   const [pulse, setPulse] = useState<Pulse | null>(null);
@@ -97,6 +98,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
   // A shared mix or an index's Follow link (?basket=…) opens the rule sheet, which fills itself from the link.
   useEffect(() => { if (account && new URLSearchParams(location.search).get("basket")) setRuleOpen(true); }, [account]);
   const [sendOpen, setSendOpen] = useState(false); // signed in, the rule is edited in a sheet opened from the top band
+  const [eth, setEth] = useState<bigint | null>(null); // the wallet's ETH, read when Send opens: a stock send pays its own gas
+  useEffect(() => { if (sendOpen && account) ethOf(account as Hex).then(setEth, () => setEth(null)); }, [sendOpen, account]);
   const [mode, setMode] = useState<"public" | "private">("public"); // how clients pay in; remembered per account
   useEffect(() => { if (account) setMode(localStorage.getItem(`nest.pay-mode.${account}`) === "private" ? "private" : "public"); }, [account]);
   const pickMode = (m: "public" | "private") => { setMode(m); localStorage.setItem(`nest.pay-mode.${account}`, m); };
@@ -116,7 +119,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
   useEffect(() => { // decided once, when the account first loads: only a wallet with no rule, no money and nothing landed is new
     if (!account || setup !== "unknown") return;
     if (localStorage.getItem(`nest.setup.${account}`) === "done") return setSetupFor({ account, is: "done" });
-    if (!view) return;
+    if (!view || current.current !== account) return; // a view still the last wallet's never decides this one's setup
     if ((view.rule && view.permission) || view.usdc > 0 || view.payments.length > 0) endSetup();
     else setSetupFor({ account, is: "run" });
   }, [account, view, setup]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -133,6 +136,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
       const res = await fetch(`/api/account?address=${a}`);
       if (!res.ok) throw new Error();
       const v = (await res.json()) as View;
+      if (a !== current.current) return;
       setView(v);
       setLoadFailed(false);
       if (seen.current) for (const p of v.payments) {
@@ -147,7 +151,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
       }
       seen.current = new Map(v.payments.map((p) => [p.id, p.state]));
     } catch {
-      setLoadFailed(true); // the last good view stays on screen; the next poll or Retry clears this
+      if (a === current.current) setLoadFailed(true); // the last good view stays on screen; the next poll or Retry clears this
     }
   }, []);
   useEffect(() => {
@@ -157,6 +161,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
+    // Another wallet (or none): nothing of the last one's stays on screen or decides this one's setup.
+    if (current.current !== account) { current.current = account; setView(null); setLoadFailed(false); seen.current = null; }
     if (!account) return;
     load(account);
     const t = setInterval(() => load(account), 15_000); // a landing payment shows up without a reload
@@ -225,14 +231,23 @@ export function Home({ area }: { area: "landing" | "app" }) {
       const { grants, error } = (await res.json()) as { grants?: { ticker: string; permission: { spender: string; token: string; allowance: string; start: number; end: number; salt: string; extraData: string } }[]; error?: string };
       if (!res.ok || !grants) throw new Said(error ?? "Unable to allow selling. Reload and retry.");
       const { requestSpendPermission } = await spendPermissions();
-      for (const g of grants) {
-        const p = g.permission;
-        const permission = await requestSpendPermission({
-          account: account!, spender: p.spender, token: p.token, chainId: 8453, allowance: BigInt(p.allowance), periodInDays: 7,
-          start: new Date(p.start * 1000), end: new Date(p.end * 1000), salt: p.salt, extraData: p.extraData, provider: (await provider()) as never,
-        });
-        const done = await fetch("/api/sell-limits", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ permission }) });
-        if (!done.ok) { await load(account!); throw new Said((await done.json()).error); }
+      const allowed: string[] = [];
+      try {
+        for (const g of grants) {
+          const p = g.permission;
+          const permission = await requestSpendPermission({
+            account: account!, spender: p.spender, token: p.token, chainId: 8453, allowance: BigInt(p.allowance), periodInDays: 7,
+            start: new Date(p.start * 1000), end: new Date(p.end * 1000), salt: p.salt, extraData: p.extraData, provider: (await provider()) as never,
+          });
+          const done = await fetch("/api/sell-limits", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ permission }) });
+          if (!done.ok) { await load(account!); throw new Said((await done.json()).error); }
+          allowed.push(g.ticker);
+        }
+      } catch (e) {
+        if (!allowed.length) throw e;
+        // The first stocks are already allowed on Nest: say so, rather than "nothing changed".
+        await load(account!);
+        throw new Said(`Nest may now sell ${allowed.join(", ")}, not ${grants.map((g) => g.ticker).filter((t) => !allowed.includes(t)).join(", ")}.`);
       }
       await load(account!);
       return `Nest may now sell ${grants.map((g) => g.ticker).join(", ")} to rebalance.`;
@@ -258,7 +273,9 @@ export function Home({ area }: { area: "landing" | "app" }) {
     return body.url ?? "";
   };
 
-  const on = !!(view?.rule && view.permission);
+  // A permission that has run out buys nothing (the operator skips it): the rule shows as off and can be signed again as it is.
+  const expired = !!view?.permission && Number(view.permission.signed.permission.end) * 1000 <= Date.now();
+  const on = !!(view?.rule && view.permission) && !expired;
   // The smallest payment the rule can invest: its invest share has to reach the minimum buy (MIN_LEG).
   const least = on ? (Math.ceil((MIN_LEG * 100) / (100 - view!.rule!.keep) / 1e4) / 100).toLocaleString("en-US", { style: "currency", currency: "USD" }) : "";
 
@@ -288,7 +305,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
     const noPayments = on ? (
       <>
         <p className={ui.line}>Share your pay link. Each payment shows here as it lands and is invested.</p>
-        <div><button className={pill.quiet} onClick={() => copy(payLink, "Pay link")}><LinkSimple size={16} weight="bold" aria-hidden />Copy my pay link</button></div>
+        {/* Paid privately, the public link would show the wallet: open the sheet that makes a private one instead. */}
+        <div><button className={pill.quiet} onClick={() => mode === "private" ? setLinkOpen(true) : copy(payLink, "Pay link")}><LinkSimple size={16} weight="bold" aria-hidden />{mode === "private" ? "Make a pay link" : "Copy my pay link"}</button></div>
       </>
     ) : <p className={ui.line}>No payments yet. Money that lands shows here.</p>;
     const who = account && <>
@@ -337,7 +355,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
         </>}
         {account && view && (
           <RuleSheet open={ruleOpen} onClose={() => setRuleOpen(false)} theme={liveTheme(dark)} real={{
-            saved: model?.rule ? { ...model.rule, settled: !!view.rule?.settled } : null,
+            saved: view.rule && view.permission ? { ...ruleOf(view.rule), settled: !!view.rule.settled } : null,
+            expired,
             start: carriedMix(on),
             presets: LIMITS,
             spent: view.week?.spent ?? 0,
@@ -372,7 +391,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
           <SendSheet open={sendOpen} onClose={() => setSendOpen(false)} theme={liveTheme(dark)} real={{
             assets: [{ id: "USDC", label: "USDC", max: Math.floor(view.usdc * 100) / 100, decimals: 2 }, ...view.holdings.filter((s) => s.units > 0).map((s) => ({ id: s.ticker, label: `${s.ticker}c`, max: s.units, decimals: 8 }))],
             check: (to) => !isAddress(to) ? "Enter a Base address that starts with 0x." : to.toLowerCase() === account ? "That is this wallet." : undefined,
-            fee: (asset) => asset === "USDC" ? "Paid by Base Pay" : "A little ETH on Base, from this wallet",
+            fee: (asset) => asset === "USDC" ? "Paid by Base Pay" : eth === 0n ? NO_ETH : "A little ETH on Base, from this wallet",
             send: async (a) => {
               try { await sendAsset({ account: account as Hex, asset: a.asset, amount: a.amount, to: a.to as Hex, sendTx: async (tx) => (await provider()).request({ method: "eth_sendTransaction", params: [tx] }) }); } catch (e) { toast(walletError(e)); throw e; }
               load(account);

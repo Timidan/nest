@@ -34,6 +34,8 @@ export function toRow(p: Payment, retry?: (id: string) => void): Row {
 }
 
 type Account = { payments: Payment[]; holdings: Holding[]; usdc: number; week: Week | null; rule: RuleDraft | null };
+/** A saved rule as the screens show it: each pick with its weight. */
+export const ruleOf = (r: RuleDraft) => ({ keep: r.keep, weights: Object.fromEntries(r.picked.map((t) => [t, r.weights?.[t] ?? WEIGHT_DEFAULT])), limit: r.limit });
 export function toModel(view: Account, on: boolean, prices: Prices, rest: Pick<LiveModel, "play" | "on" | "slots" | "header" | "mix" | "foot">, retry?: (id: string) => void): LiveModel {
   const held = new Map(view.holdings.map((h) => [h.ticker, h]));
   const price = (t: string) => prices[t] ?? (held.get(t)?.units ? (held.get(t)!.now ?? 0) / held.get(t)!.units : 0);
@@ -47,7 +49,7 @@ export function toModel(view: Account, on: boolean, prices: Prices, rest: Pick<L
     // cost spread over the whole holding at Nest's own price, so a stock's percentage is that of the units Nest bought
     holdings: view.holdings.map((h) => ({ t: h.ticker, units: h.units, cost: h.paid && h.bought ? (h.paid * h.units) / h.bought : undefined })),
     price, cash: view.usdc,
-    rule: on && r ? { keep: r.keep, weights: Object.fromEntries(r.picked.map((t) => [t, r.weights?.[t] ?? WEIGHT_DEFAULT])), limit: r.limit } : null,
+    rule: on && r ? ruleOf(r) : null,
     used: view.week?.spent ?? 0,
     gain: cost > 0 ? { usd: now - cost, pct: ((now - cost) / cost) * 100 } : null,
     count: view.payments.length,

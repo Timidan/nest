@@ -12,6 +12,7 @@ import { Theme, useModel } from "./d4";
 import { MARK } from "./marks";
 import { Connect, Logo, PayInput, nameOf, type RuleState } from "./shared";
 import { FallingCoins } from "./falling-coins";
+import { SplitBar } from "./split-bar";
 import { TAG, fig, held, ordered } from "./story";
 import d from "./d4.module.css";
 import p from "./phone-story.module.css";
@@ -298,10 +299,10 @@ export function PhoneTop({ rule, on, picked }: { rule: RuleState; on: boolean; p
         <p className={p.sub}>Get paid in USDC on Base. Part of every payment buys the stocks you pick, straight into your own wallet.</p>
         <div className={`${d.card} ${p.try}`} id={picked ? "rule" : undefined}>
           <p className={d.tryPay}>If <PayInput value={rule.pay} onChange={rule.setPay} label="Payment to try, in dollars" className={d.tryInput} /> lands</p>
-          <label className={`${d.trySplit} ${p.split}`}>
+          <div className={d.trySplit}>
             <span><span>Keep {rule.keep}%</span><span className={d.inv}>Invest {100 - rule.keep}%</span></span>
-            <input type="range" min={20} max={95} step={5} value={rule.keep} onChange={(e) => rule.setKeep(Number(e.target.value))} aria-label="Share of each payment kept as USDC" style={{ "--v": `${((rule.keep - 20) / 75) * 100}%` } as React.CSSProperties} />
-          </label>
+            <SplitBar keep={rule.keep} setKeep={rule.setKeep} weights={rule.weights} label="Share of each payment kept as USDC" />
+          </div>
           <div className={p.chips} role="group" aria-label="Stocks to invest in">
             {MARKET.map((m) => (
               <motion.button key={m.t} type="button" aria-pressed={!!rule.weights[m.t]} onClick={() => toggle(m.t)} whileTap={{ scale: 0.94 }} animate={{ scale: rule.weights[m.t] ? [1, 1.08, 1] : 1 }} transition={{ duration: 0.28 }}>

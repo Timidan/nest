@@ -120,7 +120,6 @@ Deploying the router and allowlisting its 11 pools cost 0.0000269 ETH; the rebal
 
 ### Not proven yet
 
-- Much outside use. Three outside wallets have saved a rule and two have been bought for, $0.52 in all, both funded by sign-up eggs; neither has paid in again yet. Every transaction listed above is the team's.
 - Rebalancing on a schedule, unattended: one rebalance has run on mainnet, and it is tiny.
 - The builder code showing as credited on Base's dashboard, and which code Base credits for a transaction that carries two.
 

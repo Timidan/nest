@@ -13,6 +13,7 @@ import {
 import { MARKET, RULE, shares, usd } from "./data";
 import { Hint, Logo, PayInput, Seg, nameOf, useRule, type RuleState } from "./shared";
 import { IndexCarousel } from "./index-carousel";
+import { SplitBar } from "./split-bar";
 import d from "./d4.module.css";
 import s from "./rule-sheet.module.css";
 
@@ -20,6 +21,7 @@ export type SavedRule = Pick<RuleState, "keep" | "weights" | "limit">;
 /** The sheet on a real account: where it starts, what signing does, and what a real rule needs beyond the sample's. */
 export type RuleReal = {
   saved: (SavedRule & { settled?: boolean }) | null; // the rule that is on
+  expired?: boolean; // its permission has run out: it can be signed again unchanged
   start?: Partial<SavedRule> | null; // a mix carried in from the landing page or a shared link
   presets: readonly number[]; // the weekly limits offered, in whole dollars
   spent: number; // dollars invested in the last 7 days
@@ -203,7 +205,7 @@ export function RuleSheet({ open, onClose, theme, fresh: asked, real }: {
   });
   const rule = useRule(first ? first.limit - (real?.spent ?? 0) : undefined, first || undefined);
   const { keep, setKeep, weights, limit, setLimit, pay, plan } = rule;
-  const fresh = real ? !real.saved : asked;
+  const fresh = real ? !real.saved || !!real.expired : asked;
 
   // useRule owns the weights. Ordering is independent of their values.
   const [order, setOrder] = useState(() => Object.keys(weights));
@@ -352,22 +354,7 @@ export function RuleSheet({ open, onClose, theme, fresh: asked, real }: {
                 </button>
               </div>
 
-              <div className={s.range}>
-                <div className={s.rail} aria-hidden>
-                  <i style={{ transform: `scaleX(${keep / 100})` }} />
-                </div>
-
-                <input
-                  type="range"
-                  min={20}
-                  max={95}
-                  step={5}
-                  value={keep}
-                  onChange={e => setKeep(e.currentTarget.valueAsNumber)}
-                  aria-label="Percentage to keep"
-                  aria-valuetext={`Keep ${keep}%, invest ${100 - keep}%`}
-                />
-              </div>
+              <SplitBar keep={keep} setKeep={setKeep} weights={ordered} label="Percentage to keep" />
 
               <IndexCarousel
                 onPick={members => {
@@ -571,7 +558,8 @@ export function RuleSheet({ open, onClose, theme, fresh: asked, real }: {
                     <span>Wait for Base to settle each payment<small>Buys {real.wait} after it lands, not about one</small></span>
                   </label>
                   {real.extra?.({ keep, limit, weights: ordered })}
-                  {real.saved && (
+                  {real.saved && real.expired && <p className={s.onNow}><span><b>Ran out</b> · sign again to keep investing</span></p>}
+                  {real.saved && !real.expired && (
                     <p className={s.onNow}>
                       <span><b>On</b> · up to ${real.saved.limit.toLocaleString("en-US")} a week</span>
                       <button

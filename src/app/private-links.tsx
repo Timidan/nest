@@ -52,11 +52,11 @@ export function PrivateLinks({ account, live }: { account: Hex; live: boolean })
   useEffect(() => {
     if (!links.length) return;
     const pull = () => fetch("/api/boxes/status", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boxes: links.slice(0, 50).map((l) => l.box) }) })
-      .then((r) => (r.ok ? r.json() : [])).then((rows: { box: string; ready: boolean; received: number; waiting: number; notes: Note[] }[]) => setStatus((old) => Object.fromEntries(rows.map((r) => {
+      .then((r) => (r.ok ? r.json() : Promise.reject())).then((rows: { box: string; ready: boolean; received: number; waiting: number; notes: Note[] }[]) => setStatus((old) => ({ ...old, ...Object.fromEntries(rows.map((r) => {
         const box = links.find((l) => l.box.toLowerCase() === r.box)?.box ?? r.box;
         // A sweep empties the box a few minutes before its notes are counted (safe block), so never show less than before.
         return [box, { ready: r.ready, received: Math.max(r.received, old[box]?.received ?? 0), waiting: r.waiting, notes: r.notes ?? old[box]?.notes ?? [] }];
-      })))).catch(() => {});
+      })) }))).catch(() => {}); // unanswered: what was known stays, and the next pull tries again
     pull();
     const t = setInterval(pull, 15_000);
     return () => clearInterval(t);
@@ -130,7 +130,7 @@ export function PrivateLinks({ account, live }: { account: Hex; live: boolean })
               <li key={l.box}>
                 <button type="button" className={a.linkBtn} onClick={() => setDetail(l)} aria-label={`${l.label}: payments and payouts`}>
                   <b>{l.label}</b>
-                  <span>{status[l.box]?.received ? <><Usdc value={status[l.box].received / 1e6} size={14} /> received{status[l.box].waiting >= 10_000 && <>, <Usdc value={status[l.box].waiting / 1e6} size={14} /> waiting</>}</>
+                  <span>{!status[l.box] ? <span className={a.dash} /> /* not known yet: not "Setting up" */ : status[l.box].received ? <><Usdc value={status[l.box].received / 1e6} size={14} /> received{status[l.box].waiting >= 10_000 && <>, <Usdc value={status[l.box].waiting / 1e6} size={14} /> waiting</>}</>
                     : ready(l) ? <span className={a.state} data-on>Ready</span> : <span className={a.state} data-wait>Setting up</span>}</span>
                 </button>
                 <button type="button" className={`${pill.quiet} ${a.quiet} ${a.iconBtn}`} onClick={() => recoveryFile(account, l)} aria-label={`Recovery file for ${l.label}`} title="Recovery file"><DownloadSimple size={18} aria-hidden /></button>
@@ -182,36 +182,37 @@ const chain = createPublicClient({ chain: base, transport: http("https://mainnet
 /** One link: what its clients paid in, each payment, and what has reached the wallet. Which notes are paid is worked out
  * here, from the link's secret, by asking Base whether each note's nullifier is spent: no server could tell anyone. */
 function LinkSheet({ link, status, onClose, actions }: { link: Link | null; status?: Status[string]; onClose: () => void; actions: React.ReactNode }) {
-  const [payments, setPayments] = useState<{ at: number; amount: number; tx: Hex }[] | null>(null);
+  const [payments, setPayments] = useState<{ at: number; amount: number; tx: Hex }[] | null | false>(null); // null: loading, false: unread
   const [paid, setPaid] = useState<number | null>(null);
   const box = link?.box, notes = status?.notes ?? [];
   useEffect(() => {
     if (!box) return;
     setPayments(null);
-    fetch(`/api/boxes/payments?box=${box}`).then((r) => r.json()).then((j) => setPayments(j.payments ?? [])).catch(() => setPayments([]));
+    fetch(`/api/boxes/payments?box=${box}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j) => setPayments(j.payments ?? [])).catch(() => setPayments(false));
   }, [box]);
   useEffect(() => {
     if (!link || !POOL) return;
+    if (!status) { setPaid(null); return; } // the link's notes are not known yet
     if (!notes.length) { setPaid(0); return; }
     setPaid(null);
     chain.multicall({ contracts: notes.map((n) => ({ address: POOL!, abi: poolAbi, functionName: "spent", args: [nullifierOf(BigInt(link.salt), n.i)] }) as const) })
-      .then((rs) => setPaid(rs.reduce((s, r, k) => s + (r.status === "success" && r.result ? notes[k].a : 0), 0))).catch(() => setPaid(null));
-  }, [box, notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
+      .then((rs) => setPaid(rs.every((r) => r.status === "success") ? rs.reduce((s, r, k) => s + (r.result ? notes[k].a : 0), 0) : null)).catch(() => setPaid(null));
+  }, [box, notes.length, !!status]); // eslint-disable-line react-hooks/exhaustive-deps
   const inNotes = notes.reduce((s, n) => s + n.a, 0);
   return (
     <LiveSheet open={!!link} onClose={onClose} title={link?.label ?? ""} foot={link ? actions : undefined}>
       {link && (
         <>
           <div className={a.received}>
-            <p><Usdc value={(status?.received ?? 0) / 1e6} size={36} /></p>
+            <p>{status ? <Usdc value={status.received / 1e6} size={36} /> : <span className={a.dash} />}</p>
             <p>received through this link</p>
           </div>
           <dl className={a.facts}>
             <div><dt>Paid out to you</dt><dd>{paid === null ? <span className={a.dash} /> : <Usdc value={paid / 1e6} />}</dd></div>
             <div><dt>In the pool, to be paid out</dt><dd>{paid === null ? <span className={a.dash} /> : <Usdc value={(inNotes - paid) / 1e6} />}</dd></div>
-            <div><dt>Waiting at the link</dt><dd><Usdc value={(status?.waiting ?? 0) / 1e6} /></dd></div>
+            <div><dt>Waiting at the link</dt><dd>{status ? <Usdc value={status.waiting / 1e6} /> : <span className={a.dash} />}</dd></div>
           </dl>
-          {payments === null ? <><span className={a.block} /><span className={a.block} /></> : payments.length === 0 ? <p className={a.muted}>No payments yet.</p> : (
+          {payments === null ? <><span className={a.block} /><span className={a.block} /></> : payments === false ? <p className={a.muted}>This link&rsquo;s payments did not load. Close it and open it again.</p> : payments.length === 0 ? <p className={a.muted}>No payments yet.</p> : (
             <ul className={a.pays}>
               {payments.map((p) => (
                 <li key={p.tx}>

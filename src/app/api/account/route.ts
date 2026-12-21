@@ -134,22 +134,23 @@ export async function GET(req: Request) {
 
   // Holdings straight from chain: each pickable stock's balance, valued at its pool price.
   // What each holding cost, from Nest's own record at the average price paid: every buy (Nest's, Bankr's from its seat,
-  // a rebalance's) adds its USDC and units, and a sale or a rebalance takes out its share of the cost, in time order.
-  // A wallet holding more than the record (a gift, an outside buy) shows no cost: the two no longer compare.
+  // a rebalance's) adds its USDC and units, and a sale or a rebalance takes out its share of the cost, in the order Base
+  // mined them (a queued sale counts when it went through, not when it was asked for).
   const ledger: Parameters<typeof averageCost>[0] = []; // units below zero: sold
   const buys = (raw: string | null, at: number) => (raw ? (JSON.parse(raw) as Delivered) : []).forEach((d) => ledger.push({ at, ticker: tickerOf(d.stock), usd: Number(d.usdcIn) / 1e6, units: Number(d.stockOut) / 1e8 }));
-  for (const r of db.prepare("SELECT delivered, created_at FROM investments WHERE account = ? AND status = 'confirmed'").all(address) as { delivered: string | null; created_at: number }[]) buys(r.delivered, r.created_at);
+  for (const r of db.prepare("SELECT delivered, COALESCE(mined_at, updated_at) AS at FROM investments WHERE account = ? AND status = 'confirmed'").all(address) as { delivered: string | null; at: number }[]) buys(r.delivered, r.at);
   for (const b of db.prepare("SELECT stock, usdc_in, stock_out, at FROM agent_buys WHERE account = ?").all(address) as AgentBuy[]) ledger.push({ at: b.at, ticker: tickerOf(b.stock), usd: b.usdc_in / 1e6, units: b.stock_out / 1e8 });
-  for (const r of db.prepare("SELECT ticker, units, created_at FROM sales WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; created_at: number }[]) ledger.push({ at: r.created_at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
-  for (const r of db.prepare("SELECT ticker, units, delivered, created_at FROM rebalances WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; delivered: string | null; created_at: number }[]) {
-    ledger.push({ at: r.created_at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
-    buys(r.delivered, r.created_at);
+  for (const r of db.prepare("SELECT ticker, units, updated_at AS at FROM sales WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; at: number }[]) ledger.push({ at: r.at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
+  for (const r of db.prepare("SELECT ticker, units, delivered, COALESCE(mined_at, updated_at) AS at FROM rebalances WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; delivered: string | null; at: number }[]) {
+    ledger.push({ at: r.at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
+    buys(r.delivered, r.at);
   }
   const book = averageCost(ledger);
   // Any read Base does not answer fails the whole request, so the app keeps its last good view instead of showing zeros.
   const holdings = (await holdingsOf(address as Hex, PICKABLE)).map((h) => {
-    // The units Nest bought that are still held, and what they cost. Tokens that came from elsewhere have no known cost.
-    const p = book[h.ticker], bought = p && p.units > 0 ? Math.min(h.units, p.units) : 0;
+    // Holding at least what Nest bought: those units and what they cost (extra tokens, a gift or an outside buy, have no
+    // known cost). Holding less: some left the wallet outside Nest's record, and which ones is unknown, so no cost.
+    const p = book[h.ticker], bought = p && p.units > 0 && h.units >= p.units * 0.999 ? p.units : 0;
     return { ...h, ...(bought > 0 && { paid: (p.usd * bought) / p.units, bought }) };
   });
 

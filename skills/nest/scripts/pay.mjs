@@ -10,8 +10,9 @@ const fail = (gate, report) => finish({ ok: false, gate, report });
 const link = flags.to ? null : String(rest[0] ?? "");
 const amountText = String(flags.to ? rest[0] : rest[1]);
 // Only Nest's own hosts count as a Nest pay link; any other address must be given with --to, on purpose.
-const hostOk = (() => { try { const u = new URL(link); return u.protocol === "https:" && u.host === "nest.timidan.xyz"; } catch { return false; } })();
-const to = flags.to ?? (hostOk ? (link.match(/^https:\/\/[^/\s]+\/pay\/(0x[0-9a-fA-F]{40})\/?(?:[?#][^\s]*)?$/) ?? [])[1] : undefined);
+// The address is read from the parsed path, so a query or fragment that only mentions /pay/0x… is not a pay link.
+const linked = (() => { try { const u = new URL(link); return u.protocol === "https:" && u.host === "nest.timidan.xyz" ? u.pathname.match(/^\/pay\/(0x[0-9a-fA-F]{40})\/?$/)?.[1] : undefined; } catch { return undefined; } })();
+const to = flags.to ?? linked;
 const from = flags.from;
 if (!isAddress(to)) await fail("link", "Give a Nest pay link (https://…/pay/0x…, the address exactly 40 hex digits) or --to <address>.");
 if (!/^\d+(\.\d{1,6})?$/.test(amountText) || !(Number(amountText) >= 0.01)) await fail("amount", "Give an amount in USDC, at least 0.01, up to 6 decimals.");

@@ -56,7 +56,7 @@ const SLOW = 1.6; // the long opening runs this much slower than real time, so t
 const POUR = 2.05 * SLOW; // seconds until the last stock tops the liquid off and the block is full
 export const LONG_END = POUR + 1.08; // seconds until the long opening's last letter has landed (see Opening's word)
 /** Each stock's own colour: the liquid is made of them until it turns blue at the end. */
-const HUE: Record<string, string> = { NVDA: "#76b900", MSFT: "#00a4ef", AAPL: "#3a3a3c", GOOGL: "#4285f4", ANT: "#d4a27f", AMZN: "#ff9900", TSLA: "#e31937", META: "#0866ff", SPCX: "#2b2b2e", MSTR: "#f7931a", SNDK: "#e2231a" };
+export const HUE: Record<string, string> = { NVDA: "#76b900", MSFT: "#00a4ef", AAPL: "#3a3a3c", GOOGL: "#4285f4", ANT: "#d4a27f", AMZN: "#ff9900", TSLA: "#e31937", META: "#0866ff", SPCX: "#2b2b2e", MSTR: "#f7931a", SNDK: "#e2231a" };
 export const BEATS = [
   ["Lands", "0 to 0.2 s", "The payment drops in as one block, gives a little under its own weight and recovers."],
   ["The cut", "0.25 to 0.53 s", "After a beat the rule cuts it in one sweep, from the top and out through the side."],

@@ -51,14 +51,16 @@ let cashRaw = investRaw, paidIn = null, since = null;
 // they spent), from their receipts, so a recovery never reaches USDC that was idle before the rebalance.
 if (flags.recover) {
   if (mode !== "invest") await fail("flags", "--recover only invests; it never sells.");
-  const hashes = [...new Set(String(flags.recover).split(",").map((x) => x.trim()).filter(Boolean))];
-  if (!hashes.length || !hashes.every((x) => /^0x[0-9a-fA-F]{64}$/.test(x))) await fail("recover", "Give --recover the hashes of the stopped plan's mined transactions, comma separated.");
+  const hashes = [...new Set(String(flags.recover).split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))]; // one hash typed twice in two cases counts once
+  if (!hashes.length || !hashes.every((x) => /^0x[0-9a-f]{64}$/.test(x))) await fail("recover", "Give --recover the hashes of the stopped plan's mined transactions, comma separated.");
   const me = "0x" + addrWord(wallet), usdcAddr = USDC.toLowerCase();
+  const planned = new Set([SWAP_ROUTER, USDC, ...STOCKS.map((s) => s.token)].map((a) => a.toLowerCase())); // what a plan's transactions call: swaps and approvals
   let net = 0n;
   for (const hash of hashes) {
     const r = await rpc("eth_getTransactionReceipt", [hash]);
     if (!r) await fail("recover", `Transaction ${hash} isn't mined yet (or the node can't see it). Try again shortly.`);
     if (r.from.toLowerCase() !== wallet.toLowerCase()) await fail("recover", `Transaction ${hash} wasn't sent by ${wallet}.`);
+    if (!planned.has(String(r.to).toLowerCase())) await fail("recover", `Transaction ${hash} isn't a swap or an approval from a rebalance plan.`);
     if (r.status !== "0x1") continue; // a failed transaction moved nothing
     for (const l of r.logs) {
       if (l.address.toLowerCase() !== usdcAddr || l.topics[0] !== TRANSFER_TOPIC || l.topics.length !== 3) continue;

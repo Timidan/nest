@@ -17,6 +17,7 @@ import { InstallButton } from "../../pwa";
 import { Setup } from "./setup";
 import { useWalk } from "./joins";
 import { FallingCoins } from "./falling-coins";
+import { SplitBar } from "./split-bar";
 import s from "./d4.module.css";
 import "./wipe.css";
 
@@ -556,9 +557,10 @@ function Header({ landing, dark, flip }: { landing?: boolean; dark: boolean; fli
 }
 
 function notes(step: number, pay: Row | null, sampled?: boolean): Note | null {
+  // "Invested" only once it is: a payment still waiting has planned buys, not made ones.
   if (!pay) return null;
   if (step === 1 || step === 2) return { id: "in", icon: <ArrowDownLeft size={18} weight="bold" aria-hidden />, title: `${pay.title} paid you`, detail: signed(pay.cash) };
-  if (step === ends(pay.buys.length).done && pay.buys.length) return { id: "done", icon: <Check size={18} weight="bold" aria-hidden />, title: `${sampled ? "Would buy" : "Invested"} ${usd(bought(pay), 0)}`, detail: `${pay.buys.length} ${pay.buys.length === 1 ? "stock" : "stocks"}, in your wallet` };
+  if (step === ends(pay.buys.length).done && pay.buys.length && (sampled || pay.state === "Invested")) return { id: "done", icon: <Check size={18} weight="bold" aria-hidden />, title: `${sampled ? "Would buy" : "Invested"} ${usd(bought(pay), 0)}`, detail: `${pay.buys.length} ${pay.buys.length === 1 ? "stock" : "stocks"}, in your wallet` };
   return null;
 }
 
@@ -719,10 +721,12 @@ export function Landing({ rule: given, settle, linked, more, rows, walk }: {
             <p>Get paid in USDC on Base. Part of every payment buys the stocks you pick, straight into your own wallet.</p>
             <div className={`${s.card} ${s.tryCard}`} id="rule">
               <p className={s.tryPay} ref={(el) => { anchors.current.from = el?.querySelector("label") ?? null; }}>If <PayInput value={rule.pay} onChange={rule.setPay} label="Payment to try, in dollars" className={s.tryInput} /> lands</p>
-              <label className={s.trySplit}>
+              <div className={s.trySplit}>
                 <span><span>Keep {rule.keep}%</span><span className={s.inv}>Invest {100 - rule.keep}%</span></span>
-                <input type="range" min={20} max={95} step={5} value={rule.keep} onChange={(e) => rule.setKeep(Number(e.target.value))} onPointerDown={hold} onPointerUp={release} onPointerCancel={release} onBlur={release} onKeyDown={linked ? (e) => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || e.key.startsWith("Page")) hold(); } : undefined} onKeyUp={linked ? release : undefined} aria-label="Share of each payment kept as USDC" style={{ "--v": `${((rule.keep - 20) / 75) * 100}%` } as React.CSSProperties} />
-              </label>
+                <SplitBar keep={rule.keep} setKeep={rule.setKeep} weights={rule.weights} label="Share of each payment kept as USDC"
+                  input={{ onPointerDown: hold, onPointerUp: release, onPointerCancel: release, onBlur: release, onKeyUp: linked ? release : undefined,
+                    onKeyDown: linked ? (e) => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || e.key.startsWith("Page")) hold(); } : undefined }} />
+              </div>
               <Picks weights={rule.weights} toggle={rule.toggle} />
               {more?.(play)}
             </div>
