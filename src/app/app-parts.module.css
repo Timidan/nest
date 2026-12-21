@@ -4,8 +4,8 @@
 
 /* Buttons: the approved pills, restated where a sheet's reset would flatten them. */
 .main svg, .quiet svg { flex: none; }
-.main.main, .quiet.quiet { appearance: none; display: inline-flex; align-items: center; justify-content: center; border: 0; font: inherit; cursor: pointer; min-height: 48px; padding: 0 20px; gap: 8px; border-radius: 24px; font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.main.main { height: auto; min-height: 54px; border-radius: 27px; background: var(--action); color: var(--action-ink); box-shadow: var(--pill-shadow); }
+.main.main, .quiet.quiet { appearance: none; display: inline-flex; align-items: center; justify-content: center; border: 0; font: inherit; cursor: pointer; min-height: 48px; padding: 0 20px; gap: 8px; border-radius: var(--in); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.main.main { height: auto; min-height: 54px; border-radius: var(--in); background: var(--action); color: var(--action-ink); box-shadow: var(--pill-shadow); }
 .quiet.quiet { background: var(--seg-track); color: var(--ink); box-shadow: none; }
 .main.main:disabled { background: var(--seg-track); color: var(--ink3); box-shadow: none; cursor: default; }
 .quiet.quiet:disabled { color: var(--ink3); cursor: default; }
@@ -36,7 +36,7 @@
 .change { grid-column: 2; min-height: 20px; font-size: 14px; font-weight: 600; color: var(--ink3); font-variant-numeric: tabular-nums; }
 .change.up { color: var(--gain); }
 .change.down { color: var(--loss); }
-.range.range { --seg-r: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; }
+.range.range { --seg-r: var(--in); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; }
 .range.range button { min-height: 44px; font-size: 14px; font-weight: 600; }
 .chart { position: relative; height: 180px; touch-action: pan-y; cursor: crosshair; }
 .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -45,8 +45,8 @@
 .chartLo { bottom: 0; }
 .chartRule { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line2); pointer-events: none; }
 .chartMark { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
-.chartEmpty { display: grid; place-items: center; height: 180px; border-radius: 16px; background: var(--seg-track); color: var(--ink2); font-size: 14px; }
-.chartWait { height: 180px; border-radius: 16px; background: var(--seg-track); }
+.chartEmpty { display: grid; place-items: center; height: 180px; border-radius: var(--in); background: var(--seg-track); color: var(--ink2); font-size: 14px; }
+.chartWait { height: 180px; border-radius: var(--in); background: var(--seg-track); }
 .sell { display: grid; gap: 10px; text-align: left; }
 .sell h3 { font-size: 16px; }
 .sell header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
@@ -83,7 +83,7 @@
 .step > .quiet.quiet { min-height: 40px; padding: 0 16px; font-size: 14.5px; }
 .formActs { display: flex; justify-content: flex-end; align-items: center; gap: 20px; }
 .field { display: grid; gap: 8px; font-size: 14px; color: var(--ink2); }
-.field input { width: 100%; min-height: 50px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 14px; background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
+.field input { width: 100%; min-height: 50px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: var(--in); background: var(--surface); color: var(--ink); font: inherit; font-size: 16px; }
 .field input:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
 .textBtn.textBtn { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
@@ -148,7 +148,7 @@
 .linkBtn.linkBtn { min-height: 60px; display: grid; justify-items: start; justify-content: stretch; align-content: center; gap: 1px; text-align: left; }
 .linkBtn > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
 .linkBtn > span { max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; font-size: 13px; font-weight: 400; color: var(--ink3); }
-.iconBtn.iconBtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: 50%; background: var(--seg-track); color: var(--ink2); }
+.iconBtn.iconBtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border-radius: var(--in); background: var(--seg-track); color: var(--ink2); }
 .small.small { min-height: 44px; padding: 0 14px; font-size: 14px; }
 .received { display: grid; gap: 2px; }
 .received p:first-child { display: flex; align-items: center; gap: 10px; font-size: 40px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
@@ -158,7 +158,7 @@
 .pays a { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .foot > * { flex: 1 1 auto; }
-.foot > .quiet.quiet { min-height: 54px; border-radius: 27px; }
+.foot > .quiet.quiet { min-height: 54px; border-radius: var(--in); }
 .foot > .main.main { white-space: normal; text-align: center; padding-block: 8px; }
 .file { position: relative; cursor: pointer; }
 .file:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }

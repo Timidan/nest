@@ -41,7 +41,7 @@
 
 /* One track, one sliding selection. */
 .sheet .seg {
-  --seg-r: 20px;
+  --seg-r: var(--in);
   display: grid;
   position: relative;
   isolation: isolate;
@@ -71,7 +71,7 @@
     inset: 4px auto 4px 4px;
     width: calc(50% - 8px);
     background: var(--seg-on);
-    border-radius: 16px;
+    border-radius: max(3px, var(--in) - 4px);
     box-shadow: var(--pill-shadow);
   }
 
@@ -96,7 +96,7 @@
   padding: 0 16px;
   gap: 8px;
   min-height: 54px;
-  border-radius: 27px;
+  border-radius: var(--in);
   background: var(--seg-track);
 }
 
@@ -174,7 +174,7 @@
   padding-inline: 16px;
   background: var(--seg-track);
   color: var(--ink);
-  border-radius: 24px;
+  border-radius: var(--in);
 }
 
 .presets [data-over="true"],
@@ -191,7 +191,7 @@
 
 .keys button {
   min-height: clamp(48px, 7dvh, 62px);
-  border-radius: 18px;
+  border-radius: var(--in);
   background: var(--hover);
   font-size: 24px;
   font-weight: 550;
@@ -292,7 +292,7 @@
   width: 100%;
   min-width: 48px;
   min-height: 50px;
-  border-radius: 14px;
+  border-radius: var(--in);
   border: 1px solid var(--line2);
   background: var(--surface);
   padding: 10px 12px;
@@ -326,7 +326,7 @@
   padding: 12px 4px;
   font-size: 14px;
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--in);
 }
 
 .recent button[aria-pressed="true"] {
@@ -466,7 +466,7 @@
   min-height: 40px;
   padding: 0 14px;
   border: 0;
-  border-radius: 20px;
+  border-radius: var(--in);
   background: var(--seg-track);
   color: var(--ink);
   font: inherit;

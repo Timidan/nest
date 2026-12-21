@@ -54,11 +54,11 @@
 
 .header { width: 100%; max-width: 1228px; margin: 0 auto; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
 .nav { display: flex; gap: 4px; }
-.nav a { padding: 8px 12px; border-radius: 12px; font-size: 14.5px; font-weight: 500; color: var(--ink2); text-decoration: none; }
+.nav a { padding: 8px 12px; border-radius: var(--in); font-size: 14.5px; font-weight: 500; color: var(--ink2); text-decoration: none; }
 .nav a:hover { color: var(--ink); }
 .nav a[aria-current] { color: var(--ink); background: var(--seg-track); font-weight: 600; }
 .headerRight { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13.5px; color: var(--ink2); }
-.connect { appearance: none; border: 0; height: 44px; padding: 0 18px; border-radius: 20px; background: var(--action); color: var(--action-ink); font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-shadow); }
+.connect { appearance: none; border: 0; height: 44px; padding: 0 18px; border-radius: var(--in); background: var(--action); color: var(--action-ink); font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-shadow); }
 .connect:active { transform: scale(0.97); }
 
 .main { width: 100%; max-width: 1228px; margin: 0 auto; padding: 8px 24px 72px; }
@@ -68,7 +68,7 @@
 .activity { grid-column: 1 / -1; }
 
 /* The balance: the one coloured surface on the page. */
-.hero { position: relative; padding: 24px 24px 22px; border-radius: 20px; background: var(--hero); background-image: var(--sheen); color: var(--hero-ink); box-shadow: var(--hero-edge, ) var(--card-shadow); }
+.hero { position: relative; padding: 24px 24px 22px; border-radius: 20px; --in: max(6px, 20px - 22px); background: var(--hero); background-image: var(--sheen); color: var(--hero-ink); box-shadow: var(--hero-edge, ) var(--card-shadow); }
 .hero { overflow: hidden; }
 .hero > * { position: relative; }
 .heroArt { position: absolute !important; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -80,9 +80,9 @@
 .heroSub { font-size: 14.5px; font-variant-numeric: tabular-nums; opacity: 0.94; }
 .heroLink { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .heroActions { display: flex; gap: 8px; margin-top: 20px; }
-.pill { appearance: none; border: 0; height: 46px; padding: 0 18px; border-radius: 23px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: rgb(255 255 255 / 0.17); color: inherit; font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-edge, none); }
+.pill { appearance: none; border: 0; height: 46px; padding: 0 18px; border-radius: var(--in); display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: rgb(255 255 255 / 0.17); color: inherit; font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-edge, none); }
 .pillMain { background: #ffffff; color: #0b1020; box-shadow: var(--pill-shadow); }
-.cta { height: 54px; padding: 0 26px; border-radius: 27px; background: var(--action); color: var(--action-ink); font-size: 16px; box-shadow: var(--pill-shadow); }
+.cta { height: 54px; padding: 0 26px; border-radius: var(--in); background: var(--action); color: var(--action-ink); font-size: 16px; box-shadow: var(--pill-shadow); }
 
 /* A card with a control in its top-right corner, cut around it by one rounded step, as the stock choice cards are cut
    around their check. The surface is drawn by ::before so the card's filter can still cast the shadow the cut clips. */
@@ -97,18 +97,18 @@
   .card.cut { background: none; border-color: transparent; box-shadow: none; isolation: isolate; filter: var(--card-drop); }
   .card.cut::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: var(--surface); border: 1px solid var(--card-edge); clip-path: polygon(round var(--r), 0 0, calc(100% - 2 * var(--r)) 0, calc(100% - 2 * var(--r)) calc(2 * var(--r)), 100% calc(2 * var(--r)), 100% 100%, 0 100%); }
 }
-.card { position: relative; padding: 18px 20px 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--card-shadow); min-width: 0; }
+.card { position: relative; padding: 18px 20px 20px; border-radius: 18px; --in: max(6px, 18px - 19px); background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--card-shadow); min-width: 0; }
 .cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 12px; }
 .cardHead h2 { font-size: 15.5px; font-weight: 650; }
 .cardNum { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .on { margin-left: 6px; font-size: 13px; font-weight: 650; color: var(--gain); }
-.iconBtn { position: relative; appearance: none; border: 0; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: var(--ink2); cursor: pointer; flex: none; }
+.iconBtn { position: relative; appearance: none; border: 0; width: 38px; height: 38px; border-radius: var(--in); display: grid; place-items: center; background: var(--seg-track); color: var(--ink2); cursor: pointer; flex: none; }
 .iconBtn:hover { color: var(--ink); }
 /* Small controls keep their look but answer to a 48px touch (Google's accessibility guidance; Apple asks for 44pt). */
 .iconBtn::after, .ghost::after, .laneBtn::after, .more::after { content: ""; position: absolute; inset: -6px; }
 .heroLink, .mixLink { position: relative; }
 .heroLink::after, .mixLink::after, .more::after { content: ""; position: absolute; inset: -12px -8px; } /* a 44px touch around small links */
-.ghost { position: relative; appearance: none; border: 0; height: 38px; padding: 0 15px; border-radius: 19px; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.ghost { position: relative; appearance: none; border: 0; height: 38px; padding: 0 15px; border-radius: var(--in); background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
 .more { position: relative; font-size: 13.5px; font-weight: 500; }
 
 .avatar { box-shadow: var(--well, none); display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: var(--seg-track); color: var(--ink2); font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
@@ -150,7 +150,7 @@
 @keyframes draw { from { stroke-dashoffset: var(--len); } }
 .swipe { position: relative; overflow: hidden; }
 .swipeActs { position: absolute; inset: 6px 0 6px auto; display: flex; gap: 6px; }
-.swipeActs :is(button, a) { appearance: none; border: 0; width: 72px; border-radius: 16px; display: grid; place-items: center; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.swipeActs :is(button, a) { appearance: none; border: 0; width: 72px; border-radius: var(--in); display: grid; place-items: center; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; }
 .swipeActs button { background: var(--chip, #0b1020); color: #ffffff; }
 .swipeFace { position: relative; background: var(--surface); touch-action: pan-y; overflow: hidden; }
 .rowStay { display: grid; }
@@ -166,7 +166,7 @@
 .tag { position: absolute; z-index: 7; top: -6px; right: -14px; }
 .fly { position: fixed; z-index: 49; margin: 0; pointer-events: none; }
 .potBtn, .mixLink { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
-.potBtn { display: grid; justify-items: center; min-width: 0; width: 100%; border-radius: 14px; }
+.potBtn { display: grid; justify-items: center; min-width: 0; width: 100%; border-radius: var(--in); }
 .potBtn:active .pot { transform: scale(0.95); }
 .mixLink { margin-right: auto; text-align: left; font-size: 13px; font-weight: 500; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; min-height: 34px; }
 .potName { max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -206,7 +206,7 @@
 .scrim { position: fixed; inset: 0; z-index: 50; background: rgb(11 16 32 / 0.42); transition: opacity 200ms ease-out; }
 .scrim[data-starting-style], .scrim[data-ending-style] { opacity: 0; }
 .sheetView { position: fixed; inset: 0; z-index: 51; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.sheet { pointer-events: auto; width: min(480px, calc(100vw - 32px)); max-height: 88dvh; overflow-y: auto; display: grid; gap: 16px; padding: 22px 22px 24px; border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 60px -30px rgb(11 16 32 / 0.5); transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 200ms ease-out; min-height: 0; }
+.sheet { pointer-events: auto; width: min(480px, calc(100vw - 32px)); max-height: 88dvh; overflow-y: auto; display: grid; gap: 16px; padding: 22px 22px 24px; border-radius: 28px; --in: calc(28px - 18px); /* buttons sit 22px from the sides but 12-14px from the top and foot */ background: var(--surface); color: var(--ink); box-shadow: 0 30px 60px -30px rgb(11 16 32 / 0.5); transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 200ms ease-out; min-height: 0; }
 .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(20px) scale(0.98); opacity: 0; }
 .grab { display: none; justify-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line2); }
 .sheetHead { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
@@ -220,7 +220,7 @@
 .steps b { font-weight: 650; font-variant-numeric: tabular-nums; }
 .tick { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: transparent; transition: background 250ms ease-out, color 250ms ease-out; }
 .steps li[data-done] .tick { background: var(--inv); color: #ffffff; }
-.sheetNote { padding: 10px 12px; border-radius: 12px; background: var(--seg-track); font-size: 13.5px; color: var(--ink2); }
+.sheetNote { padding: 10px 12px; border-radius: var(--in); background: var(--seg-track); font-size: 13.5px; color: var(--ink2); }
 .checks div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
 .checks dt { color: var(--ink2); }
 .sheet:focus-visible { outline: none; } /* the sheet is not a control; focus rings belong to what is inside it */
@@ -287,11 +287,11 @@
   .board { gap: 12px; }
   .colA, .colB { gap: 12px; }
   .main[data-tab="home"] .rows li:nth-child(n + 5), .main[data-tab="activity"] :is(.heroRow, .colA, .colB, .after), .main[data-tab="stocks"] :is(.heroRow, .colA, .activity) { display: none; }
-  .hero { padding: 20px 20px 18px; border-radius: 30px; }
+  .hero { padding: 20px 20px 18px; border-radius: 30px; --in: calc(30px - 19px); }
   .heroFigure { font-size: 46px; }
   .heroActions { gap: 6px; margin-top: 18px; }
   .pill { flex: 1; padding: 0 8px; gap: 6px; font-size: 14px; }
-  .card { padding: 16px 16px 18px; border-radius: 26px; }
+  .card { padding: 16px 16px 18px; border-radius: 26px; --in: calc(26px - 17px); }
   .cut { --cut-btn: 40px; --r: calc(var(--cut-btn) / 2 + 6px); }
   .cut > .cardHead { margin-right: calc(2 * var(--r) - 10px); }
   /* beside the corner button the line is short: the mix link takes its own row under the title, as on a desktop */
@@ -302,7 +302,7 @@
   .pot { width: 52px; height: 52px; }
   .tag { right: -12px; }
   .sheetView { align-items: flex-end; }
-  .sheet { width: 100%; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; transform: translateY(var(--drawer-swipe-movement-y, 0px)); transition: transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .sheet { width: 100%; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; --in: calc(30px - 18px); transform: translateY(var(--drawer-swipe-movement-y, 0px)); transition: transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1); }
   .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(100%); opacity: 1; }
   .sheet[data-swiping] { transition: none; }
   .grab { display: block; }
@@ -358,7 +358,7 @@
   .colB .week { margin-top: auto; padding-top: 14px; }
 
   /* the balance as a band: figure on the left, actions on the right */
-  .heroRow .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label label" "fig acts" "sub acts"; column-gap: 28px; padding: 16px 24px; border-radius: 22px; }
+  .heroRow .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label label" "fig acts" "sub acts"; column-gap: 28px; padding: 16px 24px; border-radius: 22px; --in: max(6px, 22px - 16px); }
   .heroRow .heroLabel { grid-area: label; }
   .heroRow .heroFigure { grid-area: fig; font-size: 38px; margin: 2px 0 0; }
   .heroRow .heroSub { grid-area: sub; }

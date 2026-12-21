@@ -27,7 +27,7 @@
 .split input[type="range"] { height: 44px; margin: -10px 0; }
 .chips { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 16px; }
 .chips::-webkit-scrollbar { display: none; }
-.chips button { appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; scroll-snap-align: start; }
+.chips button { appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: var(--in); border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; scroll-snap-align: start; }
 .chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--seg-track); }
 .said { font-size: 14px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
 .said small { display: block; font-size: 13px; font-weight: 500; color: var(--ink3); }

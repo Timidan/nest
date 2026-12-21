@@ -315,7 +315,7 @@ function Live({ step, played, replay, onOpen, anchors, hold, rows }: { step: num
       {sampled && <p className={s.cardTag}>{SAMPLE_TAG}</p>}
       <div className={s.cardHead}>
         <h2 id="d-live">Latest payment</h2>
-        {pay && <motion.button whileTap={{ scale: 0.9, rotate: -90 }} className={s.iconBtn} onClick={replay} aria-label="Play the payment again" title="Play again"><ArrowClockwise size={17} aria-hidden /></motion.button>}
+        {pay && <motion.button whileTap="tap" variants={{ tap: { scale: 0.9 } }} className={s.iconBtn} onClick={replay} aria-label="Play the payment again" title="Play again"><motion.span variants={{ tap: { rotate: -90 } }} style={{ display: "grid" }}><ArrowClockwise size={17} aria-hidden /></motion.span></motion.button>}
       </div>
       {!row ? slots?.emptyPay : <>
       <AnimatePresence mode="wait" initial={false}>
@@ -630,7 +630,7 @@ function Picks({ weights, toggle }: { weights: Record<string, number>; toggle: (
     <div className={s.tryPicks} role="group" aria-label="Stocks to invest in">
       {MARKET.map((m, i) => (
         <Fragment key={m.t}>
-        <motion.button type="button" layout transition={OPEN} whileTap={PRESS} style={{ borderRadius: 22 }}
+        <motion.button type="button" layout transition={OPEN} whileTap={PRESS} style={{ borderRadius: 6 }} /* the card's --in on desktop, as a number so motion keeps it round while the chip grows */
           aria-pressed={!!weights[m.t]} aria-label={m.name} data-open={open === m.t || undefined} onClick={() => toggle(m.t)}
           onPointerEnter={(e) => { if (e.pointerType === "mouse") setOpen(m.t); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") shut(m.t); }}
           onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setOpen(m.t); }} onBlur={() => shut(m.t)}>

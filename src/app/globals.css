@@ -4,6 +4,7 @@
    scales (design/directions/palette.ts). */
 
 :root {
+  --in: 8px; /* a control's corner; containers set their own: corner less padding */
   --r-card: 18px;  /* cards and panels; 24px on phones */
   --r-field: 14px; /* text fields */
   --r-small: 12px; /* small parts: notices, wells, chips inside rows */

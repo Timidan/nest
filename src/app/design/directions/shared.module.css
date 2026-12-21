@@ -10,7 +10,7 @@
 .tip { max-width: 260px; padding: 7px 10px; border-radius: 6px; background: #14171c; color: #f4f6f8; font: 500 12.5px/1.4 var(--f-sans), sans-serif; box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.5); }
 
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--seg-r, 8px); background: var(--seg-track); }
-.seg button { appearance: none; border: 0; background: none; min-height: 30px; padding: 0 12px; border-radius: calc(var(--seg-r, 8px) - 2px); color: var(--ink2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.seg button { appearance: none; border: 0; background: none; min-height: 30px; padding: 0 12px; border-radius: max(3px, calc(var(--seg-r, 8px) - 3px)); color: var(--ink2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
 .seg button:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 1px; }
@@ -20,13 +20,13 @@
 .pay input { appearance: none; border: 0; outline: 0; background: none; color: inherit; font: inherit; padding: 0; min-width: 3ch; }
 
 .scrim { position: fixed; inset: 0; z-index: 50; background: rgb(8 10 14 / 0.5); }
-.dialog { position: fixed; z-index: 51; left: 50%; top: 50%; width: min(400px, calc(100vw - 32px)); transform: translate(-50%, -50%); padding: 20px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.35); min-height: 0; }
+.dialog { position: fixed; z-index: 51; left: 50%; top: 50%; width: min(400px, calc(100vw - 32px)); transform: translate(-50%, -50%); padding: 20px; border-radius: 14px; --in: max(6px, 14px - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.35); min-height: 0; }
 .dialogHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .dialogTitle { margin: 0; font-size: 17px; font-weight: 600; }
-.close { appearance: none; border: 0; background: none; color: var(--ink2); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; cursor: pointer; }
+.close { appearance: none; border: 0; background: none; color: var(--ink2); width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--in); cursor: pointer; }
 .close:hover { background: var(--seg-track); color: var(--ink); }
 .wallets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.wallets button { appearance: none; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wallets button { appearance: none; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: var(--in); border: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .wallets button:hover { background: var(--seg-track); }
 .wallets button[aria-pressed="true"] { border-color: var(--ink); }
 .wallets button:focus-visible, .close:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 2px; }

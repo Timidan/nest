@@ -26,13 +26,13 @@
 
 /* The steps: the next one is bright, the ones after it wait. A finished step leaves and the rest close up. */
 .steps { display: grid; gap: 10px; }
-.steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 22px; background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--card-shadow); opacity: 0.55; }
+.steps li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 22px; --in: calc(22px - 12px); background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--card-shadow); opacity: 0.55; }
 .steps li[data-next] { opacity: 1; }
 .well { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: var(--ink); }
 .words { display: grid; min-width: 0; }
 .words b { font-size: 15.5px; font-weight: 650; }
 .words small { font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.act { appearance: none; border: 0; min-width: 92px; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--action); color: var(--action-ink); font: inherit; font-size: 14.5px; font-weight: 650; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-shadow); }
+.act { appearance: none; border: 0; min-width: 92px; height: 48px; padding: 0 16px; border-radius: var(--in); background: var(--action); color: var(--action-ink); font: inherit; font-size: 14.5px; font-weight: 650; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-shadow); }
 .act:disabled { background: var(--seg-track); color: var(--ink3); box-shadow: none; cursor: default; }
 .open { justify-self: stretch; gap: 8px; }
 .skip { appearance: none; justify-self: center; min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

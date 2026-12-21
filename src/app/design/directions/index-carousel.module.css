@@ -125,7 +125,7 @@
   padding: 9px;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--in);
   background: var(--seg-track);
 }
 
@@ -135,7 +135,7 @@
   justify-self: center;
   padding: 0 24px;
   margin: 0 10px 12px;
-  border-radius: 24px;
+  border-radius: max(6px, 22px - 12px); /* the card's corner less the 12px it sits in from the edge */
   background: var(--action);
   color: var(--action-ink);
   box-shadow: var(--pill-shadow);

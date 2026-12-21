@@ -68,7 +68,7 @@
 }
 
 .head .close {
-  border-radius: 50%;
+  border-radius: var(--in);
   background: var(--seg-track);
   color: var(--ink2);
 }
@@ -216,7 +216,7 @@
   align-items: center;
   gap: 8px;
   padding-block: 6px;
-  border-radius: 16px;
+  border-radius: var(--in);
   background: var(--surface);
 }
 
@@ -282,16 +282,16 @@
   align-items: center;
   text-align: center;
   background: var(--seg-track);
-  border-radius: 24px;
+  border-radius: var(--in);
 }
 
 .stepper button {
-  border-radius: 50%;
+  border-radius: var(--in);
 }
 
 .row .remove {
   color: var(--ink3);
-  border-radius: 50%;
+  border-radius: max(3px, var(--in) - 6px);
 }
 
 .remove:enabled:active {
@@ -324,7 +324,7 @@
   gap: 5px;
   font-size: 12px;
   padding-block: 6px;
-  border-radius: 14px;
+  border-radius: var(--in);
 }
 
 .choices span {
@@ -339,7 +339,7 @@
 }
 
 .week .limits {
-  --seg-r: 19px;
+  --seg-r: var(--in);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -369,7 +369,7 @@
     z-index: -1;
     inset: 4px auto 4px 4px;
     width: calc((100% - 24px) / 3);
-    border-radius: 15px;
+    border-radius: max(3px, var(--in) - 4px);
     background: var(--seg-on);
     box-shadow: var(--pill-shadow);
   }
@@ -417,7 +417,7 @@
   gap: 8px;
   background: var(--action);
   color: var(--action-ink);
-  border-radius: 27px;
+  border-radius: var(--in);
   font-size: 16px;
   box-shadow: var(--pill-shadow);
 }
@@ -606,7 +606,7 @@
 .onNow button {
   min-height: 44px;
   padding: 0 18px;
-  border-radius: 22px;
+  border-radius: var(--in);
   background: var(--seg-track);
   color: var(--ink);
   font-size: 14.5px;
@@ -645,7 +645,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border-radius: 22px;
+  border-radius: var(--in);
   background: var(--seg-track);
   color: var(--ink);
   font-size: 14.5px;
