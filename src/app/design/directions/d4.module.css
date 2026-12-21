@@ -52,7 +52,7 @@
 .page [data-down] { color: var(--loss); }
 .inv { color: var(--gain); }
 
-.header { width: 100%; max-width: 1228px; margin: 0 auto; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.header { width: 100%; max-width: var(--page, 1228px); margin: 0 auto; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
 .nav { display: flex; gap: 4px; }
 .nav a { padding: 8px 12px; border-radius: var(--in); font-size: 14.5px; font-weight: 500; color: var(--ink2); text-decoration: none; }
 .nav a:hover { color: var(--ink); }

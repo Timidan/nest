@@ -18,20 +18,20 @@ import { Connect, Hint, Logo, nameOf, useRule, type RuleState } from "./shared";
 import d from "./d4.module.css";
 import s from "./story.module.css";
 
-const START = { keep: 80, weights: { NVDA: 5, MSFT: 5 } as Record<string, number>, limit: 100, pay: 400 };
+export const START = { keep: 80, weights: { NVDA: 5, MSFT: 5 } as Record<string, number>, limit: 100, pay: 400 };
 export const TAG = "Sample payment · no money moves";
 const cents = (n: number) => Math.round(n * 100) / 100;
 export const fig = (n: number) => { const c = cents(n); return usd(c, Number.isInteger(c) ? 0 : 2); };
 const weight = (n: number) => `${+n.toFixed(1)}%`;
 /** What this payment keeps and invests, from the buys themselves (each rounded to the cent), as the cards show it. */
-const sums = (r: RuleState) => { const invest = cents(r.plan.legs.reduce((a, l) => a + l.usd, 0)); return { invest, kept: cents(r.pay - invest) }; };
+export const sums = (r: RuleState) => { const invest = cents(r.plan.legs.reduce((a, l) => a + l.usd, 0)); return { invest, kept: cents(r.pay - invest) }; };
 /** The rule's buys in the order the try card lists its stocks. */
 export const ordered = (legs: Leg[]) => [...legs].sort((a, b) => MARKET.findIndex((m) => m.t === a.t) - MARKET.findIndex((m) => m.t === b.t));
-const named = (ts: string[]) => (ts.length <= 2 ? ts.map(nameOf).join(" and ") : `${ts.length} stocks`);
+export const named = (ts: string[]) => (ts.length <= 2 ? ts.map(nameOf).join(" and ") : `${ts.length} stocks`);
 export const held = (r: RuleState) => cents(r.plan.want) - sums(r).invest; // what the weekly limit holds back from this payment
 
 /** An outside link, said to open in a new tab. */
-function Out({ href, children }: { href: string; children: React.ReactNode }) {
+export function Out({ href, children }: { href: string; children: React.ReactNode }) {
   return <a className={s.out} href={href} target="_blank" rel="noopener noreferrer">{children}<ArrowSquareOut size={14} aria-hidden /><span className={s.hidden}>(opens in a new tab)</span></a>;
 }
 
@@ -81,7 +81,7 @@ function walkOf(rule: RuleState) {
 }
 
 /** What you sign, and the four things the contract refuses: the real safety section's own words and link. */
-function Signed({ rule, phone }: { rule: RuleState; phone?: { on: boolean; set: (on: boolean) => void } }) {
+export function Signed({ rule, phone }: { rule: RuleState; phone?: { on: boolean; set: (on: boolean) => void } }) {
   const legs = ordered(rule.plan.legs);
   const refusals = [
     [Wallet, "Send your stock anywhere else", "Only to the wallet that signed"],
@@ -123,11 +123,11 @@ function Signed({ rule, phone }: { rule: RuleState; phone?: { on: boolean; set: 
   );
 }
 
-const TEAM = "0xea42d3b1364c86daf72d42e9e049dd5c44974a2c";
-const PAID = "0xeef184d10a0caa951f3820adc5a8d84c25daee3303bb9caef6a1853b8f7ac3a2";
-const BOUGHT = "0xc01cbe02dbfddc98dcf5d48d531edf83f6a71f71779199c0e23ff8a49a340ddf";
+export const TEAM = "0xea42d3b1364c86daf72d42e9e049dd5c44974a2c";
+export const PAID = "0xeef184d10a0caa951f3820adc5a8d84c25daee3303bb9caef6a1853b8f7ac3a2";
+export const BOUGHT = "0xc01cbe02dbfddc98dcf5d48d531edf83f6a71f71779199c0e23ff8a49a340ddf";
 /** The team's real test on 8 December, as a receipt: every figure from the README, every transaction linked. */
-function Receipt() {
+export function Receipt() {
   return (
     <section className={`${s.part} ${s.sided}`} aria-labelledby="st-real">
       <div className={s.head}>
@@ -147,14 +147,15 @@ function Receipt() {
   );
 }
 
-/** The indexes as allocation cards. Follow fills the try card with the index and goes back to it. On the real page a wallet
- * this browser knows goes straight to the app's rule sheet with the index, and otherwise the index rides in the address so
- * signing in carries it. The link itself stays for opening in a new tab. */
-function Indexes({ rule, phone }: { rule: RuleState; phone?: boolean }) {
+/** Follow fills the try card with an index and goes back to it. On the real page a wallet this browser knows goes straight
+ * to the app's rule sheet with the index, and otherwise the index rides in the address so signing in carries it. The link
+ * itself stays for opening in a new tab. */
+export function useFollow(rule: RuleState, phone?: boolean) {
   const real = !!useModel().cta;
-  const follow = (e: React.MouseEvent, members: string[], query: string) => {
+  return (e: React.MouseEvent, members: string[]) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    const query = `?basket=${members.map((m) => `${m}:5`).join(",")}`;
     if (real && localStorage.getItem("nest.account")) return location.assign(`/app${query}`);
     if (real) history.replaceState(null, "", `/${query}#rule`);
     rule.pick(Object.fromEntries(members.filter((t) => MARKET.some((m) => m.t === t)).map((t) => [t, 5])));
@@ -162,6 +163,10 @@ function Indexes({ rule, phone }: { rule: RuleState; phone?: boolean }) {
     if (phone) return scrollTo({ top: 0, behavior }); // a phone's try card is the first screen (and stays put under the story, so its own place is no guide)
     document.getElementById("rule")?.scrollIntoView({ block: "center", behavior });
   };
+}
+/** The indexes as allocation cards. */
+export function Indexes({ rule, phone }: { rule: RuleState; phone?: boolean }) {
+  const follow = useFollow(rule, phone);
   return (
     <section className={s.part} id="stocks" aria-labelledby="st-indexes">
       <h2 className={s.h2} id="st-indexes">Indexes</h2>
@@ -170,7 +175,7 @@ function Indexes({ rule, phone }: { rule: RuleState; phone?: boolean }) {
           <li key={i.id} className={`${d.card} ${s.index}`}>
             <h3>{i.name}</h3>
             <ul className={s.list}>{i.members.map((m) => <li key={m}><Logo t={m} size={24} /><span>{nameOf(m)}</span><small>{weight(100 / i.members.length)}</small></li>)}</ul>
-            <a className={`${pill.quiet} ${s.follow}`} href={`/?basket=${i.members.map((m) => `${m}:5`).join(",")}#rule`} onClick={(e) => follow(e, i.members, `?basket=${i.members.map((m) => `${m}:5`).join(",")}`)}>Follow</a>
+            <a className={`${pill.quiet} ${s.follow}`} href={`/?basket=${i.members.map((m) => `${m}:5`).join(",")}#rule`} onClick={(e) => follow(e, i.members)}>Follow</a>
           </li>
         ))}
       </ul>
@@ -178,7 +183,7 @@ function Indexes({ rule, phone }: { rule: RuleState; phone?: boolean }) {
   );
 }
 
-function Close() {
+export function Close() {
   const theme = useContext(Theme), { cta } = useModel(); // the real page's own sign-in, or the design page's sample one
   return (
     <section className={s.close} aria-labelledby="st-close">
@@ -188,6 +193,23 @@ function Close() {
         : <Connect theme={theme} className={`${d.pill} ${d.cta}`}>Connect wallet</Connect>}
     </section>
   );
+}
+
+/** The real page: an index followed further down fills the card, and a mix tried here is the first rule's draft. */
+export function useDraft(rule: RuleState, live: boolean) {
+  useEffect(() => {
+    if (!live) return;
+    const take = () => {
+      const raw = new URLSearchParams(location.search).get("basket") ?? "";
+      rule.pick(Object.fromEntries(raw.split(",").map((p) => p.split(":")[0]?.toUpperCase()).filter((t) => MARKET.some((m) => m.t === t)).map((t) => [t, 5])));
+    };
+    take();
+    addEventListener("nest:basket", take);
+    return () => removeEventListener("nest:basket", take);
+  }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (live && rule.changed) sessionStorage.setItem("nest.try", JSON.stringify({ keep: rule.keep, limit: rule.limit, basket: Object.entries(rule.weights).map(([t, n]) => `${t}:${n}`).join() }));
+  }, [live, rule.changed, rule.keep, rule.limit, rule.weights]);
 }
 
 /** The landing told as one payment. On the design page it is a sample with its own theme switch; the real landing gives it
@@ -207,19 +229,7 @@ export function Story({ depth = 1, dark: shown, onFlip, cta, header, foot, phone
   const narrow = useSyncExternalStore(watch, () => matchMedia(NARROW).matches, () => null);
   const small = !!phone && narrow === true;
   const [auto, setAuto] = useState(true); // the phone's "Try auto-invest" switch
-  useEffect(() => { // the real page: an index followed further down fills the card, and a mix tried here is the first rule's draft
-    if (!cta) return;
-    const take = () => {
-      const raw = new URLSearchParams(location.search).get("basket") ?? "";
-      rule.pick(Object.fromEntries(raw.split(",").map((p) => p.split(":")[0]?.toUpperCase()).filter((t) => MARKET.some((m) => m.t === t)).map((t) => [t, 5])));
-    };
-    take();
-    addEventListener("nest:basket", take);
-    return () => removeEventListener("nest:basket", take);
-  }, [!!cta]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (cta && rule.changed) sessionStorage.setItem("nest.try", JSON.stringify({ keep: rule.keep, limit: rule.limit, basket: Object.entries(rule.weights).map(([t, n]) => `${t}:${n}`).join() }));
-  }, [!!cta, rule.changed, rule.keep, rule.limit, rule.weights]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDraft(rule, !!cta);
   const model: LiveModel = cta ? { ...SAMPLE_MODEL, cta, header, foot, on: { addMoney: cta.onClick, send: cta.onClick, payLink: cta.onClick } } : SAMPLE_MODEL; // the stage is an example: its buttons lead in
   return (
     <ModelCtx.Provider value={model}>

@@ -625,7 +625,7 @@ function AppHome() {
 const OPEN = { type: "tween", duration: 0.3, ease: [0.22, 1, 0.36, 1] } as const;
 /** The stocks to try: each is its logo. Under the mouse (or keyboard focus) a chip opens to show its name and pushes the
  * rest along the row, onto the next line if it must; it closes when the pointer leaves. A tap on a phone only picks. */
-function Picks({ weights, toggle }: { weights: Record<string, number>; toggle: (t: string) => void }) {
+export function Picks({ weights, toggle, row = 4 }: { weights: Record<string, number>; toggle: (t: string) => void; row?: number }) {
   const [open, setOpen] = useState<string | null>(null);
   const shut = (t: string) => setOpen((o) => (o === t ? null : o));
   return (
@@ -646,8 +646,8 @@ function Picks({ weights, toggle }: { weights: Record<string, number>; toggle: (
             )}
           </AnimatePresence>
         </motion.button>
-        {/* rows of four on wide screens, with room for the longest name: an open chip never wraps away from the pointer */}
-        {(i + 1) % 4 === 0 && <span className={s.pickBreak} aria-hidden />}
+        {/* fixed rows on wide screens, with room for the longest name: an open chip never wraps away from the pointer */}
+        {(i + 1) % row === 0 && <span className={s.pickBreak} aria-hidden />}
         </Fragment>
       ))}
     </div>

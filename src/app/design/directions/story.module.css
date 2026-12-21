@@ -3,7 +3,7 @@
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* No z-index here: the seam's mark must sit under both the first row and the steps. */
 .below { position: relative; display: grid; }
-.part { position: relative; z-index: 1; width: 100%; max-width: 1228px; margin: 0 auto; padding: 96px 24px 0; display: grid; gap: 28px; align-content: start; scroll-margin-top: calc(var(--bar-h, 0px) + 8px); }
+.part { position: relative; z-index: 1; width: 100%; max-width: var(--page, 1228px); margin: 0 auto; padding: 96px 24px 0; display: grid; gap: 28px; align-content: start; scroll-margin-top: calc(var(--bar-h, 0px) + 8px); }
 .h2 { font-size: clamp(30px, 3.2vw, 44px); line-height: 1.06; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; max-width: 20ch; }
 .head { display: grid; gap: 12px; align-content: start; justify-items: start; }
 .sub { font-size: 16px; color: var(--ink2); }

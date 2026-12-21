@@ -1,0 +1,72 @@
+/* The landing around one payment. Wide: words and controls on the left, one stage on the right that stays while they
+   scroll past. A phone: the stage sits under the headline and stays at the top. The page follows the screen's width. */
+.wide { display: contents; --page: min(100% - clamp(0px, 6vw, 144px), 2080px); }
+.main { width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr); column-gap: clamp(24px, 3vw, 72px); }
+.main:focus { outline: none; }
+.pitch, .rule, .walk { grid-column: 1; min-width: 0; }
+
+.pitch { display: grid; gap: clamp(12px, 1.8svh, 22px); align-content: end; padding-top: clamp(8px, 3svh + (100svh - 800px) * 0.2, 200px); }
+.pitch h1 { font-size: clamp(44px, min(5.1vw, 9.6svh), 128px); line-height: 0.99; font-weight: 750; letter-spacing: -0.045em; text-wrap: balance; }
+.pitch p { max-width: 44ch; font-size: clamp(16px, 1.25vw, 22px); line-height: 1.45; color: var(--ink2); }
+
+.stage { grid-column: 2; grid-row: 1 / span 3; align-self: start; position: sticky; top: var(--bar-h, 0px); height: calc(100svh - var(--bar-h, 0px)); margin: -64px calc(-1 * clamp(0px, 3vw, 72px)) 0 calc(-1 * clamp(0px, 2vw, 40px)); }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+.stage .pool { position: absolute; inset: 0; pointer-events: none; }
+.play { position: absolute; left: 0; right: 0; bottom: 28px; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 13.5px; color: var(--ink2); }
+.play b { font-weight: inherit; }
+@media (prefers-reduced-motion: reduce) { .play > button { display: none; } }
+.play button { transition: opacity 200ms ease-out, visibility 200ms; }
+.stage:not([data-top]) .play button { opacity: 0; visibility: hidden; } /* the label stays: it is a sample the whole way down */
+
+.rule { display: grid; gap: clamp(8px, 1.4svh, 16px); align-content: start; padding-top: clamp(16px, 3svh, 36px); max-width: 720px; scroll-margin-top: 96px; }
+.line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; }
+.pay { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.pay input:focus-visible { outline: none; } /* its underline turns blue */
+.limit { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; }
+.split { display: grid; gap: 2px; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.split > span { display: flex; justify-content: space-between; }
+.said { display: block; min-height: 42px; font-size: 15px; line-height: 1.45; font-weight: 600; font-variant-numeric: tabular-nums; }
+.said small { display: block; font-size: 13.5px; font-weight: 600; color: var(--pending); }
+.start { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; font-size: 14px; color: var(--ink2); text-wrap: balance; }
+
+.walk li { min-height: 88svh; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: clamp(18px, 2vw, 36px); scroll-margin-top: 6svh; }
+.walk li:last-child { min-height: 100svh; }
+.walk li > span { align-self: center; font-size: clamp(64px, 8vw, 176px); line-height: 0.8; font-weight: 750; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; color: var(--line2); transition: color 260ms ease-out; }
+.walk li[data-on] > span { color: var(--kept); }
+.walk h3 { margin: 0; font-size: clamp(28px, 3.1vw, 60px); line-height: 1.04; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; }
+.walk p { margin-top: 12px !important; max-width: 38ch; font-size: clamp(17px, 1.3vw, 23px); line-height: 1.45; color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+.with.with { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 32px; margin: 0 auto; padding: 40px 24px 0; font-size: clamp(15px, 1.1vw, 18px); font-weight: 600; color: var(--ink2); }
+.with li { display: flex; align-items: center; gap: 10px; }
+
+@media (min-width: 721px) and (max-width: 1080px) { .play { flex-direction: column; gap: 6px; bottom: 16px; } .limit { gap: 8px; } }
+
+@media (max-width: 720px) {
+  .wide { --page: 100%; --head: calc(56px + env(safe-area-inset-top)); }
+  .wide header { position: sticky; top: var(--bar-h, 0px); z-index: 20; height: var(--head); padding-top: env(safe-area-inset-top); background: var(--bg); }
+  .main { display: block; padding: 0 14px; }
+  .pitch { padding-top: 10px; gap: 8px; text-align: center; justify-items: center; }
+  .pitch h1 { font-size: clamp(30px, 8.8vw, 40px); line-height: 1.02; }
+  .pitch p { font-size: 15.5px; max-width: 34ch; }
+  /* the stage's own ground: what scrolls under it goes out of sight */
+  .stage { z-index: 5; top: calc(var(--bar-h, 0px) + var(--head)); margin: 4px -14px 0; height: clamp(230px, 38svh, 360px); background: var(--bg); }
+  .play { left: 14px; right: 14px; bottom: 6px; justify-content: space-between; flex-direction: row-reverse; align-items: flex-end; font-size: 12.5px; }
+  .play b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .play > button { width: 44px; padding: 0; }
+  .rule { padding-top: 6px; gap: 12px; scroll-margin-top: 50svh; }
+  .line { display: contents; }
+  .rule > * { order: 2; }
+  .rule [class*="pickBreak"] { display: block; } /* two rows of about the same length, never one stock left on its own */
+  .pay { order: 1; font-size: 20px; }
+  .limit { order: 3; justify-content: space-between; }
+  .rule > .said, .rule > .start { order: 4; }
+  .start { display: grid; gap: 8px; text-align: center; }
+  .start > button { width: 100%; }
+  .walk.walk { padding-top: 22svh; }
+  .walk li, .walk li:last-child { min-height: 58svh; grid-template-columns: 44px minmax(0, 1fr); align-items: start; column-gap: 8px; }
+  .walk li:last-child { min-height: 34svh; }
+  .walk li > span { align-self: start; font-size: 58px; }
+  .walk h3 { font-size: 27px; }
+  .walk p { margin-top: 8px !important; font-size: 16.5px; }
+  .with.with { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 24px 14px 0; font-size: 13.5px; }
+}

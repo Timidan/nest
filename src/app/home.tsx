@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, LinkSimple, SignOut, SlidersHorizontal } from "@phosphor-icons/react";
 import { basketFrom, mixGap, MixSheet, PnlCard, Seats, short, SiteFooter, TelegramSeat, ruleTargets, settleWait, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
 import { LiveApp, LiveShell, liveTheme, Theme } from "./design/directions/d4";
-import { Story } from "./design/directions/story";
+import { OnePayment } from "./design/directions/one-payment";
 import { LiveNotice, LiveSheet, LiveSkeleton, pill, ui, useHtmlTheme } from "./design/directions/parts";
 import { AddMoneySheet, PayLinkSheet, SendSheet } from "./design/directions/money-sheets";
 import { RuleSheet, type SavedRule } from "./design/directions/rule-sheet";
@@ -422,7 +422,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
     );
   }
 
-  // ── /: the landing told as one payment (design/directions/story.tsx), with the real sign-in, header and footer ──────
+  // ── /: the landing told by one payment (design/directions/one-payment.tsx), with the real sign-in, header and footer ──────
   const connect = async () => {
     if (account) return location.assign(`/app${location.search}`);
     setSigningIn(true);
@@ -432,7 +432,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
     : <button className={ui.connect} onClick={connect} disabled={signingIn}>Connect wallet</button>;
   return (
     <TipProvider><Theme.Provider value={liveTheme(dark)}>
-      <Story dark={dark} onFlip={flip} phone
+      <OnePayment dark={dark} onFlip={flip}
         cta={{ label: account ? "Open app" : "Connect wallet", onClick: connect, busy: signingIn, note: "Sign in with a Base Account passkey. Nothing to install." }}
         header={{ nav: <><a href="#how">How it works</a><a href="#stocks">Stocks</a><a href="#safety">Safety</a></>, right: <><span className="wide-only"><InstallButton className={ui.ghost} /></span>{open}</> }}
         foot={ready && <SiteFooter />} />

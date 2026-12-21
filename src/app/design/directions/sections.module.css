@@ -1,0 +1,97 @@
+/* The landing's lower half (sections.tsx): each section is one stage with its words beside or under it. No cards. */
+.big { margin: 0; font-size: clamp(38px, 5vw, 112px); line-height: 1; font-weight: 750; letter-spacing: -0.045em; text-wrap: balance; }
+.pool { position: absolute; inset: 0; pointer-events: none; }
+.guardStage canvas, .replayStage canvas, .mixStage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+
+/* Try to break it. */
+.guard.guard { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 88px); align-items: center; padding-top: clamp(96px, 16svh, 200px); }
+.guardWords { display: grid; gap: clamp(18px, 2.6svh, 32px); justify-items: start; }
+.tries { width: 100%; display: grid; }
+.tries li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; padding: clamp(12px, 1.7svh, 20px) 0; border-top: 1px solid var(--line2); }
+.tries li:last-child { border-bottom: 1px solid var(--line2); }
+.tries button { appearance: none; border: 0; padding: 0; background: none; color: inherit; font: inherit; font-size: clamp(18px, 1.5vw, 28px); font-weight: 700; letter-spacing: -0.025em; text-align: left; cursor: pointer; }
+.tries button::after { content: ""; position: absolute; inset: 0; } /* the whole row throws it */
+.tries button:focus-visible { outline: none; }
+.tries li:has(button:focus-visible) { outline: 2px solid var(--action); outline-offset: 4px; border-radius: 6px; }
+.tries li:hover button { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.tries p { grid-column: 1; margin-top: 3px !important; font-size: clamp(14px, 1vw, 17px); color: var(--ink2); }
+.tries p > span { position: relative; z-index: 1; }
+.refused { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-width: 4.1em; text-align: right; font-size: clamp(14px, 1.05vw, 18px); font-weight: 700; color: var(--loss); }
+.tries li[data-now] .refused { animation: stamp 260ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes stamp { from { transform: scale(1.5); } }
+.score { min-height: 1.4em; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sample { font-size: 13.5px; color: var(--ink2); }
+.guardStage { position: relative; height: clamp(420px, 74svh, 900px); min-width: 0; margin-right: calc(-1 * clamp(0px, 2vw, 40px)); }
+.off { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 15px; color: var(--ink2); }
+.off p { max-width: 44ch; }
+.off b { color: var(--ink); font-weight: 700; }
+.off button { flex: none; appearance: none; position: relative; width: 58px; height: 34px; padding: 0; border: 0; border-radius: 17px; background: var(--line2); cursor: pointer; transition: background 180ms ease-out; }
+.off button::after { content: ""; position: absolute; inset: -8px; }
+.off button[aria-checked="true"] { background: var(--inv); }
+.off button i { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 13px; background: #ffffff; transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.off button[aria-checked="true"] i { transform: translateX(24px); }
+
+/* The real payment on its own clock. */
+.replay { position: relative; height: 330svh; margin-top: clamp(80px, 14svh, 180px); }
+@media (prefers-reduced-motion: reduce) { .replay { height: auto; } }
+.pin { position: sticky; top: calc(var(--bar-h, 0px) + var(--head, 0px)); height: calc(100svh - var(--bar-h, 0px) - var(--head, 0px)); width: 100%; max-width: var(--page, 1228px); margin: 0 auto; padding: clamp(28px, 6svh, 72px) 24px clamp(20px, 4svh, 48px); display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: clamp(16px, 2vw, 48px); }
+.replayWords { display: flex; flex-direction: column; min-width: 0; }
+.title { margin: 0; max-width: 16ch; font-size: clamp(26px, 2.7vw, 56px); line-height: 1.04; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; }
+.sub { margin-top: 10px !important; font-size: 15px; color: var(--ink2); }
+.clock { margin: auto 0 0 -0.05em !important; font-size: clamp(120px, min(23vw, 46svh), 520px); line-height: 0.82; font-weight: 750; letter-spacing: -0.075em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.took { margin: clamp(16px, 3svh, 32px) 0 clamp(20px, 5svh, 56px) !important; font-size: clamp(16px, 1.25vw, 22px); font-weight: 600; }
+.replayStage { position: relative; min-width: 0; min-height: 0; margin-top: calc(-1 * clamp(28px, 6svh, 72px)); margin-right: calc(-1 * clamp(0px, 2vw, 40px)); }
+.moments.moments { grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; padding-top: 20px; }
+.moments::before, .moments::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; border-radius: 2px; background: var(--line2); }
+.moments::after { background: var(--kept); transform: scaleX(calc(0.02 + 0.98 * var(--k))); transform-origin: 0 50%; }
+.moments li { display: grid; gap: 3px; align-content: start; font-size: 14.5px; color: var(--ink2); transition: opacity 240ms ease-out; }
+.moments li:not([data-on]) { opacity: 0.5; }
+.moments time { font-variant-numeric: tabular-nums; }
+.moments b { font-size: clamp(17px, 1.35vw, 24px); font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+
+/* The mixes. */
+.mixes.mixes { gap: 0; padding-top: clamp(96px, 16svh, 200px); }
+.mixStage { position: relative; height: clamp(340px, 34vw, 720px); margin: 8px -24px 0; }
+.mixList.mixList { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 -24px; }
+.mixList li { display: grid; justify-items: center; gap: 14px; padding: 0 12px; text-align: center; }
+.mixList h3 { margin: 0; font-size: clamp(32px, 3.6vw, 76px); line-height: 1; font-weight: 750; letter-spacing: -0.045em; }
+.mixList p > span:first-child { display: flex; gap: 6px; }
+.tabs { justify-self: center; margin-top: 18px; --seg-r: 12px; }
+.tabs button { min-height: 44px; padding: 0 16px; font-size: 15px; font-weight: 600; }
+
+@media (min-width: 721px) and (max-width: 1000px) { .moments li { font-size: 13.5px; } .off { flex-wrap: wrap; } }
+
+@media (max-width: 720px) {
+  .big { font-size: clamp(34px, 10vw, 44px); }
+  .guard.guard { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding-top: 72px; }
+  .guardWords { display: contents; }
+  .guardWords > h2 { order: 1; }
+  .guardStage { order: 2; height: 400px; margin: 0 -14px; padding: 0; }
+  .off { left: 14px; right: 14px; justify-content: flex-start; font-size: 14px; }
+  .tries.tries { order: 3; margin-top: 18px; }
+  .score { order: 4; margin-top: 10px; } .guardWords > .sample { order: 5; } .guardWords > a { order: 6; align-self: flex-start; margin-top: 6px; }
+  .tries button { font-size: 18px; }
+  .replay { height: 300svh; margin-top: 72px; }
+  .pin { display: flex; flex-direction: column; padding: 16px 14px 18px; }
+  .title { font-size: 26px; }
+  .sub { margin-top: 6px !important; font-size: 14px; }
+  .replayStage { order: 2; flex: 1 1 0; margin: -150px -14px 0; } /* it reaches up behind the clock, so the payment falls past it */
+  .replayWords { order: 1; position: relative; z-index: 1; pointer-events: none; }
+  .replayWords a { pointer-events: auto; }
+  .clock { margin: 10px 0 0 -0.04em !important; font-size: min(38vw, 22svh); }
+  .took { display: none; }
+  .moments.moments { order: 3; display: block; min-height: 108px; padding-top: 14px; }
+  .moments li { display: none; font-size: 14px; }
+  .moments li[data-on]:not(:has(+ li[data-on])) { display: grid; } /* a phone shows the moment it has reached */
+  .mixes.mixes { padding-top: 72px; }
+  .mixStage { height: 340px; margin: 6px -14px 0; }
+  .mixList.mixList { grid-template-columns: minmax(0, 1fr); margin: 0; }
+  .mixList li { padding: 0; }
+  .mixList h3 { font-size: 44px; }
+  .mixList li > a { width: 100%; }
+}
+/* With motion off the replay is simply its last moment, with nothing pinned. */
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .replay.replay { height: auto; }
+  .replay .pin { height: auto; } .replay .replayStage { flex: none; height: 320px; margin-top: 0; } .replay .moments li { display: grid; margin-bottom: 14px; }
+}
