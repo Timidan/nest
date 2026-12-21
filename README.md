@@ -244,7 +244,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-`/` is the landing page (the rule you can try, usage, indexes, Bankr), `/app` the app (without a wallet it asks you to connect), `/pay/<address>` a pay page, `/terms` the terms and what is stored, `/design` the component gallery (local development only; production returns 404). The operator runs with `node src/lib/operator.ts`; without `OPERATOR_KEY` it is a dry run that records and plans payments and sends nothing. The payout worker is `src/lib/payout.ts` and the Telegram bot `src/lib/telegram.ts`.
+`/` is the landing page (the rule you can try, a payment step by step, what the rule refuses, the real 8 December payment, indexes), `/app` the app (without a wallet it asks you to connect), `/pay/<address>` a pay page, `/terms` the terms and what is stored, `/design` the component gallery (local development only; production returns 404). The operator runs with `node src/lib/operator.ts`; without `OPERATOR_KEY` it is a dry run that records and plans payments and sends nothing. The payout worker is `src/lib/payout.ts` and the Telegram bot `src/lib/telegram.ts`.
 
 Going live is in [DEPLOY.md](DEPLOY.md), in order: rehearse, deploy the router with the owner's key (kept in Foundry's keystore, and different from the operator's), check it on Base, run one real payment, then host with Docker Compose (`compose.yaml`: web, operator, payout and Telegram).
 
