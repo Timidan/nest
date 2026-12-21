@@ -4,7 +4,7 @@ import { BASESCAN, erc20Abi, mayJoin, POOL, publicClient, REBALANCER, SPM, spmAb
 import { accountCache, getDb, MAX_TRIES, weekSpend } from "@/lib/db";
 
 import { holdingsOf } from "@/lib/holdings";
-import { PICKABLE } from "@/lib/rules";
+import { averageCost, PICKABLE } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 
 // One account as the app shows it: rule, live permission, payments, and holdings read from chain.
@@ -45,7 +45,11 @@ export async function GET(req: Request) {
     const invest = r.usdc_in ?? 0;
     const landed = { label: "Landed in your wallet", detail: from, state: "done", link: `${BASESCAN}/tx/${r.tx_hash}` };
     const split = { label: "Split by your rule", detail: `Keep ${usd(r.amount - invest)} · invest ${usd(invest)}`, state: "done" };
-    const base = { id: `${r.tx_hash}:${r.log_index}`, at: r.at };
+    // The same payment as numbers, in dollars and whole units, for the screens that draw it: what arrived, from whom, and
+    // each buy (what a confirmed buy brought, or what a buy still on its way is planned to spend).
+    const bought = r.status === "confirmed" ? delivered.map((d) => ({ ticker: tickerOf(d.stock), usd: Number(d.usdcIn) / 1e6, units: Number(d.stockOut) / 1e8 }))
+      : r.status === "pending" || r.status === "sent" ? legs.map((l) => ({ ticker: l.ticker, usd: l.usdcIn / 1e6, units: 0 })) : [];
+    const base = { id: `${r.tx_hash}:${r.log_index}`, at: r.at, parts: { received: r.amount / 1e6, from: r.from_address === POOL?.toLowerCase() ? "A private link" : short(r.from_address), legs: bought } };
     if (r.status === "confirmed") {
       const bought = delivered.map((d) => `${(Number(d.stockOut) / 1e8).toFixed(5)} ${tickerOf(d.stock)}c`).join(", ");
       return { ...base, state: "invested", line: `${usd(invest)} into ${delivered.length} stock${delivered.length === 1 ? "" : "s"}`, amount: invest, rest: `into ${delivered.length} stock${delivered.length === 1 ? "" : "s"}`, tickers: delivered.map((d) => tickerOf(d.stock)),
@@ -106,7 +110,8 @@ export async function GET(req: Request) {
     byTx.set(b.tx_hash, [...(byTx.get(b.tx_hash) ?? []), b]);
   const agentBuys = [...byTx.values()].slice(0, 30).map((legs) => {
     const spent = legs.reduce((n, l) => n + l.usdc_in, 0), tickers = legs.map((l) => tickerOf(l.stock)), n = legs.length;
-    return { id: `agent:${legs[0].tx_hash}`, at: legs[0].at, state: "invested", agent: "bankr", line: `Bankr invested ${usd(spent)} into ${n} stock${n === 1 ? "" : "s"}`,
+    return { id: `agent:${legs[0].tx_hash}`, at: legs[0].at, state: "invested", agent: "bankr",
+      parts: { received: 0, from: "Bankr", legs: legs.map((l) => ({ ticker: tickerOf(l.stock), usd: l.usdc_in / 1e6, units: l.stock_out / 1e8 })) }, line: `Bankr invested ${usd(spent)} into ${n} stock${n === 1 ? "" : "s"}`,
       amount: spent, rest: `into ${n} stock${n === 1 ? "" : "s"}`, tickers,
       steps: [{ label: "Bought by Bankr from its seat", detail: `${legs.map((l) => `${(l.stock_out / 1e8).toFixed(5)} ${tickerOf(l.stock)}c`).join(", ")}, with ${usd(spent)} of your USDC`, state: "done", link: `${BASESCAN}/tx/${legs[0].tx_hash}` },
         { label: "Stock in your wallet", state: "done" }] };
@@ -128,19 +133,24 @@ export async function GET(req: Request) {
   const telegram = bot ? { bot, linked: !!db.prepare("SELECT 1 FROM telegram_chats WHERE account = ?").get(address) } : null;
 
   // Holdings straight from chain: each pickable stock's balance, valued at its pool price.
-  // What Nest bought of each stock, from every confirmed buy (not only the payments listed above).
-  const bought: Record<string, { usd: number; units: number }> = {};
-  for (const r of db.prepare("SELECT delivered FROM investments WHERE account = ? AND status = 'confirmed'").all(address) as { delivered: string | null }[])
-    for (const d of (r.delivered ? JSON.parse(r.delivered) : []) as Delivered) {
-      const b = (bought[tickerOf(d.stock)] ??= { usd: 0, units: 0 });
-      b.usd += Number(d.usdcIn) / 1e6;
-      b.units += Number(d.stockOut) / 1e8;
-    }
-  // A cost is shown only while the wallet holds exactly what Nest bought: after a sale, a gift or an outside buy the two no longer compare.
+  // What each holding cost, from Nest's own record at the average price paid: every buy (Nest's, Bankr's from its seat,
+  // a rebalance's) adds its USDC and units, and a sale or a rebalance takes out its share of the cost, in time order.
+  // A wallet holding more than the record (a gift, an outside buy) shows no cost: the two no longer compare.
+  const ledger: Parameters<typeof averageCost>[0] = []; // units below zero: sold
+  const buys = (raw: string | null, at: number) => (raw ? (JSON.parse(raw) as Delivered) : []).forEach((d) => ledger.push({ at, ticker: tickerOf(d.stock), usd: Number(d.usdcIn) / 1e6, units: Number(d.stockOut) / 1e8 }));
+  for (const r of db.prepare("SELECT delivered, created_at FROM investments WHERE account = ? AND status = 'confirmed'").all(address) as { delivered: string | null; created_at: number }[]) buys(r.delivered, r.created_at);
+  for (const b of db.prepare("SELECT stock, usdc_in, stock_out, at FROM agent_buys WHERE account = ?").all(address) as AgentBuy[]) ledger.push({ at: b.at, ticker: tickerOf(b.stock), usd: b.usdc_in / 1e6, units: b.stock_out / 1e8 });
+  for (const r of db.prepare("SELECT ticker, units, created_at FROM sales WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; created_at: number }[]) ledger.push({ at: r.created_at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
+  for (const r of db.prepare("SELECT ticker, units, delivered, created_at FROM rebalances WHERE account = ? AND status = 'done'").all(address) as { ticker: string; units: number; delivered: string | null; created_at: number }[]) {
+    ledger.push({ at: r.created_at, ticker: r.ticker, usd: 0, units: -r.units / 1e8 });
+    buys(r.delivered, r.created_at);
+  }
+  const book = averageCost(ledger);
   // Any read Base does not answer fails the whole request, so the app keeps its last good view instead of showing zeros.
   const holdings = (await holdingsOf(address as Hex, PICKABLE)).map((h) => {
-    const b = bought[h.ticker];
-    return { ...h, paid: b && Math.abs(h.units - b.units) <= b.units * 0.001 ? b.usd : undefined };
+    // The units Nest bought that are still held, and what they cost. Tokens that came from elsewhere have no known cost.
+    const p = book[h.ticker], bought = p && p.units > 0 ? Math.min(h.units, p.units) : 0;
+    return { ...h, ...(bought > 0 && { paid: (p.usd * bought) / p.units, bought }) };
   });
 
   const usdc = Number(await publicClient.readContract({ address: USDC, abi: erc20Abi, functionName: "balanceOf", args: [address as Hex] })) / 1e6;

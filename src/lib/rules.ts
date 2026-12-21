@@ -8,6 +8,7 @@ export const MIN_LEG = 10_000;
 // The weekly limit the user signs, in whole dollars. No ceiling: the user chooses, and every buy is also held to
 // what the wallet holds at that moment (see `balance` in planInvestment).
 export const LIMIT_MIN = 1;
+export const LIMITS = [20, 50, 100]; // the weekly limits offered, in dollars (the landing's sample uses the same)
 export const MIN_DEPTH_USD = 50_000; // stocks whose USDC pool is shallower than this are not offered
 // The router holds every buy to the stock's Chainlink price, so only stocks with a feed can be bought.
 export const PICKABLE = STOCKS.filter((s) => s.navFeed && (POOLS[s.ticker]?.depthUsd ?? 0) >= MIN_DEPTH_USD).map((s) => s.ticker);
@@ -53,4 +54,17 @@ export function planInvestment(amount: number, rule: Rule, spentThisWeek: number
   while (order.length > 1 && each[each.length - 1] < MIN_LEG) { order.pop(); each = amounts(); } // fold the smallest into the rest
   const legs = order.map((o, i) => ({ ticker: o.t, usdcIn: each[i] }));
   return { kept: amount - legs.reduce((s, l) => s + l.usdcIn, 0), legs };
+}
+
+/** Each stock's cost at the average price paid: a buy adds its USDC and units, a sale (units below zero) takes out its
+ * share of the cost. Events are folded in time order. */
+export function averageCost(events: { at: number; ticker: string; usd: number; units: number }[]) {
+  const book: Record<string, { usd: number; units: number }> = {};
+  for (const e of [...events].sort((a, b) => a.at - b.at)) {
+    const p = (book[e.ticker] ??= { usd: 0, units: 0 });
+    if (e.units >= 0) { p.usd += e.usd; p.units += e.units; continue; }
+    p.usd -= p.units > 0 ? p.usd * Math.min(1, -e.units / p.units) : 0;
+    p.units = Math.max(0, p.units + e.units);
+  }
+  return book;
 }

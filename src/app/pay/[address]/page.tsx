@@ -1,9 +1,11 @@
 import { getAddress, isAddress } from "viem";
 import { encode } from "uqr";
-import { SiteFooter, TopBar } from "../../account";
-import { Ground } from "../../ground";
+import { LinkBreak } from "@phosphor-icons/react/dist/ssr";
 import { getDb } from "@/lib/db";
+import { Plain } from "../../plain";
 import { PayForm } from "./pay-form";
+import d from "../../design/directions/d4.module.css";
+import p from "../../plain.module.css";
 
 // A Nest pay link: anyone with a Base Account pays USDC straight into a Nest account, which its rule then invests.
 // Only addresses that have set up Nest get a pay button, so this is never a pay-anyone page on our domain.
@@ -26,18 +28,14 @@ export default async function Pay({ params, searchParams }: { params: Promise<{ 
   const account = isAddress(to) && !!db.prepare("SELECT 1 FROM accounts WHERE address = ?").get(to);
   const box = !account && isAddress(to) && !!db.prepare("SELECT 1 FROM boxes WHERE box = ? AND ok > ?").get(to, Date.now() - 3_600_000);
   return (
-    <>
-      <Ground kind="contour" />
-      <TopBar right={<a className="link" href="/">Open Nest</a>} />
-      <main className="page pay" id="content" tabIndex={-1}>
-        {account || box ? <PayForm to={getAddress(to)} amount={amount} qr={qrOf(getAddress(to))} /> : (
-          <section className="panel">
-            <h1 className="t-title">This pay link does not work</h1>
-            <p className="t-body-sm">No Nest account uses this address. Ask for a new link.</p>
-          </section>
-        )}
-      </main>
-      <SiteFooter />
-    </>
+    <Plain open>
+      {account || box ? <PayForm to={getAddress(to)} amount={amount} qr={qrOf(getAddress(to))} /> : (
+        <section className={`${d.card} ${p.box}`} aria-labelledby="pay-title">
+          <span className={p.well}><LinkBreak size={24} aria-hidden /></span>
+          <h1 className={p.title} id="pay-title">This pay link does not work</h1>
+          <p className={p.line}>No Nest account uses this address. Ask for a new link.</p>
+        </section>
+      )}
+    </Plain>
   );
 }

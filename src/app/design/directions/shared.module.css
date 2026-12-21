@@ -1,0 +1,46 @@
+/* Parts shared by the three directions. Colours come from each direction's variables. */
+.logo { border-radius: 50%; flex: none; background: #fff; display: block; }
+.baseSq { display: inline-block; flex: none; border-radius: 22%; background: #0000ff; }
+.brand { display: block; flex: none; }
+
+.hint { text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; cursor: help; border-radius: 2px; }
+.hintPlain { cursor: default; border-radius: 2px; display: inline-flex; }
+.hint:focus-visible, .hintPlain:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 2px; }
+.pos { z-index: 60; }
+.tip { max-width: 260px; padding: 7px 10px; border-radius: 6px; background: #14171c; color: #f4f6f8; font: 500 12.5px/1.4 var(--f-sans), sans-serif; box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.5); }
+
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--seg-r, 8px); background: var(--seg-track); }
+.seg button { appearance: none; border: 0; background: none; min-height: 30px; padding: 0 12px; border-radius: calc(var(--seg-r, 8px) - 2px); color: var(--ink2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.seg button:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 1px; }
+
+.pay { display: inline-flex; align-items: baseline; gap: 1px; font-variant-numeric: tabular-nums; border-bottom: 2px solid var(--line2, var(--line)); cursor: text; }
+.pay:focus-within { border-bottom-color: var(--focus, var(--action)); }
+.pay input { appearance: none; border: 0; outline: 0; background: none; color: inherit; font: inherit; padding: 0; min-width: 3ch; }
+
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgb(8 10 14 / 0.5); }
+.dialog { position: fixed; z-index: 51; left: 50%; top: 50%; width: min(400px, calc(100vw - 32px)); transform: translate(-50%, -50%); padding: 20px; border-radius: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.35); min-height: 0; }
+.dialogHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.dialogTitle { margin: 0; font-size: 17px; font-weight: 600; }
+.close { appearance: none; border: 0; background: none; color: var(--ink2); width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; cursor: pointer; }
+.close:hover { background: var(--seg-track); color: var(--ink); }
+.wallets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wallets button { appearance: none; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wallets button:hover { background: var(--seg-track); }
+.wallets button[aria-pressed="true"] { border-color: var(--ink); }
+.wallets button:focus-visible, .close:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 2px; }
+.wallets img { border-radius: 7px; }
+.wallets span { display: grid; }
+.wallets b { font-weight: 600; font-size: 15px; }
+.wallets small { color: var(--ink2); font-size: 13px; }
+.baseMark { width: 28px; height: 28px; border-radius: 6px; background: #0000ff; flex: none; }
+.dialogNote { margin: 12px 0 0; color: var(--ink2); font-size: 13px; line-height: 1.45; }
+
+/* The switcher above the directions: the gallery's own chrome, kept plain so it reads as a tool, not as part of a design. */
+.bar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px clamp(12px, 3vw, 24px); background: #17191e; color: #c9ced6; font: 500 13px/1.3 var(--f-sans), sans-serif; --seg-track: #2a2e36; --seg-on: #474d59; --ink: #fff; --ink2: #b4bbc7; --line: transparent; --action: #9db2ff; }
+.bar a { color: inherit; text-underline-offset: 3px; }
+.bar a:hover { color: #fff; }
+.barNote { margin-left: auto; color: #8e96a3; }
+.bar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 760px) { .barNote { display: none; } .bar { gap: 8px; } }

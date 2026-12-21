@@ -1,0 +1,160 @@
+.carousel {
+  min-width: 0;
+  padding: 0 4px 12px;
+  color: var(--ink);
+}
+
+.top,
+.hint,
+.card li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.top {
+  justify-content: space-between;
+  color: var(--ink2);
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.hint {
+  min-width: 48px;
+  min-height: 48px;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+/* All three cards occupy the same grid cell.
+   The tallest mix determines the height for every rotation. */
+.deck {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  column-gap: 8px;
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  cursor: grab;
+}
+
+.deck:active {
+  cursor: grabbing;
+}
+
+.card {
+  grid-area: 1 / 2;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px clamp(10px, 3vw, 18px) 78px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: .58;
+}
+
+.card[data-side="front"] {
+  z-index: 1;
+  opacity: 1;
+}
+
+.card[data-side="left"] {
+  transform: translateX(calc(-56px - 7%)) scale(.86);
+}
+
+.card[data-side="right"] {
+  transform: translateX(calc(56px + 7%)) scale(.86);
+}
+
+.card strong {
+  font-size: 20px;
+  letter-spacing: -.025em;
+}
+
+.card ul {
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+
+.card li {
+  font-size: 14px;
+  font-weight: 550;
+}
+
+/* The targets stay full size even when the cards recede. */
+.deck button {
+  grid-row: 1;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 16px;
+  touch-action: pan-y pinch-zoom;
+}
+
+.deck .side {
+  grid-column: 1;
+  margin-right: -8px;
+}
+
+.deck .side:last-child {
+  grid-column: 3;
+  margin: 0 0 0 -8px;
+}
+
+.side svg {
+  padding: 9px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--seg-track);
+}
+
+.deck .pick {
+  grid-column: 2;
+  align-self: end;
+  justify-self: center;
+  padding: 0 24px;
+  margin: 0 10px 12px;
+  border-radius: 24px;
+  background: var(--action);
+  color: var(--action-ink);
+  box-shadow: var(--pill-shadow);
+  font-size: 15px;
+}
+
+.deck button:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      transform 340ms cubic-bezier(.2,.9,.25,1),
+      opacity 210ms ease-out;
+  }
+
+  .deck button:active {
+    opacity: .78;
+  }
+}

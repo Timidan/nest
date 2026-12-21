@@ -1,0 +1,653 @@
+/* Keep d4's sheet material, corners, shadow and entrance.
+   Only the middle of the editor scrolls. */
+.sheet.sheet {
+  --pad: clamp(14px, 4.6vw, 22px);
+  --left: max(var(--pad), env(safe-area-inset-left));
+  --right: max(var(--pad), env(safe-area-inset-right));
+
+  padding: 0;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: min(760px, 92dvh, calc(100dvh - env(safe-area-inset-top) - 8px));
+  max-height: none;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.sheet :where(button) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sheet button:disabled {
+  cursor: default;
+}
+
+.sheet h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.head,
+.body,
+.footer {
+  padding-inline: var(--left) var(--right);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  padding-block: 12px 8px;
+}
+
+.head > div {
+  position: absolute;
+  top: 9px;
+  left: calc(50% - 20px);
+}
+
+.head h2 {
+  font-size: 20px;
+  letter-spacing: -0.025em;
+}
+
+.head .close {
+  border-radius: 50%;
+  background: var(--seg-track);
+  color: var(--ink2);
+}
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  padding-bottom: 16px;
+}
+
+/* Both sides of the split can also be adjusted by tapping. */
+.figures,
+.heading,
+.add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.figures {
+  justify-content: space-between;
+}
+
+.figures button {
+  gap: 5px;
+  letter-spacing: -0.02em;
+  font-size: clamp(16px, 4.8vw, 20px);
+}
+
+.figures button:last-child,
+.footer b:last-child {
+  color: var(--gain);
+}
+
+.figures svg {
+  margin-left: 2px;
+}
+
+.figures button:disabled svg,
+.stepper button:disabled,
+.heading button:disabled,
+.remove:disabled {
+  opacity: 0.35;
+}
+
+.range {
+  margin-top: 8px;
+  position: relative;
+  height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.rail {
+  width: 100%;
+  height: 12px;
+  background: var(--inv);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.rail i {
+  display: block;
+  height: 100%;
+  background: var(--kept);
+  transform-origin: left;
+}
+
+/* The native thumb travels between 20% and 95% of the full
+   split bar. Its visible disc sits inside a 48px touch target. */
+.range input {
+  --thumb: radial-gradient(
+    circle,
+    var(--surface) 11px,
+    var(--ink) 12px 13px,
+    transparent 14px
+  );
+
+  appearance: none;
+  position: absolute;
+  left: calc(20% - 24px);
+  width: calc(75% + 48px);
+  height: 48px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.range input::-webkit-slider-thumb {
+  appearance: none;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: var(--thumb);
+}
+
+.range input::-moz-range-thumb {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  background: var(--thumb);
+}
+
+/* Stock allocation */
+.heading {
+  margin-block: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+.heading h3 {
+  color: var(--ink);
+  margin-right: auto;
+}
+
+.heading button {
+  min-width: 66px;
+  color: var(--ink);
+}
+
+.hint {
+  min-height: 48px;
+  min-width: 48px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  position: relative;
+}
+
+.row {
+  display: grid;
+  position: relative;
+  grid-template-columns: 48px minmax(0, 1fr) 124px 48px;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+/* The shadow is painted once. Its opacity changes on lift. */
+.row::before {
+  content: "";
+  position: absolute;
+  inset: 0 -5px;
+  border-radius: inherit;
+  box-shadow:
+    0 2px 5px #0b10200d,
+    0 12px 26px -8px #0b102045;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row[data-lifted]::before {
+  opacity: 1;
+}
+
+.grip {
+  height: 48px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  color: var(--ink3);
+}
+
+.grip > * {
+  pointer-events: none;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.grip[data-single] {
+  cursor: default;
+  touch-action: pan-y;
+}
+
+.company {
+  display: grid;
+  justify-items: start;
+  font-size: 13px;
+  color: var(--ink2);
+}
+
+.company b {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: 48px 28px 48px;
+  align-items: center;
+  text-align: center;
+  background: var(--seg-track);
+  border-radius: 24px;
+}
+
+.stepper button {
+  border-radius: 50%;
+}
+
+.row .remove {
+  color: var(--ink3);
+  border-radius: 50%;
+}
+
+.remove:enabled:active {
+  color: var(--loss);
+}
+
+/* The picker wraps into another row when necessary,
+   keeping every company visible without a horizontal gesture. */
+.sheet .add {
+  width: 100%;
+  justify-content: flex-start;
+  margin-block: 8px;
+  font-size: 15px;
+}
+
+.add span {
+  display: flex;
+  margin-left: auto;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding-bottom: 12px;
+}
+
+.choices button {
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  padding-block: 6px;
+  border-radius: 14px;
+}
+
+.choices span {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+/* One grey track, one moving white selection. */
+.week {
+  border-top: 1px solid var(--line);
+}
+
+.week .limits {
+  --seg-r: 19px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.week .limits button {
+  min-height: 48px;
+  padding: 0;
+  display: grid;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@supports selector(:has(*)) {
+  .week .limits button[aria-pressed="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .limits::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 24px) / 3);
+    border-radius: 15px;
+    background: var(--seg-on);
+    box-shadow: var(--pill-shadow);
+  }
+
+  .limits:has(button:nth-child(2)[aria-pressed="true"])::before {
+    transform: translateX(calc(100% + 8px));
+  }
+
+  .limits:has(button:nth-child(3)[aria-pressed="true"])::before {
+    transform: translateX(calc(200% + 16px));
+  }
+}
+
+/* The preview and action stay in the last grid row.
+   Stock additions never push them off the phone. */
+.footer {
+  position: relative;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-block: 12px calc(14px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.footer p {
+  font-size: 14px;
+  color: var(--ink2);
+  text-wrap: balance;
+}
+
+.footer small {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.footer b {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.footer .save {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 12px;
+  gap: 8px;
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: 27px;
+  font-size: 16px;
+  box-shadow: var(--pill-shadow);
+}
+
+.save:disabled {
+  color: var(--ink3);
+  background: var(--seg-track);
+  box-shadow: none;
+}
+
+.save:disabled:has(.window) {
+  color: white;
+  background: var(--gain);
+}
+
+.window,
+.window span {
+  display: flex;
+}
+
+.window {
+  overflow: hidden;
+}
+
+/* Confirmation stack */
+.toasts {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  left: var(--left);
+  right: var(--right);
+  pointer-events: none;
+}
+
+.stack {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+}
+
+.stack > * {
+  grid-area: 1 / 1;
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 10px 18px;
+  background: var(--ink);
+  color: white;
+  border-radius: 24px;
+  box-shadow: 0 9px 22px -9px #0b102080;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stack > span {
+  position: relative;
+}
+
+@media (max-width: 720px) {
+  .head {
+    padding-top: 18px;
+  }
+}
+
+/* Preserve the name and full-sized controls on narrow phones. */
+@media (max-width: 349px) {
+  .row {
+    grid-template-columns: 48px minmax(0, 1fr) 48px;
+  }
+
+  .stepper {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .remove {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .choices button {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .limits::before {
+    transition: transform 240ms cubic-bezier(.2, .9, .25, 1);
+  }
+
+  .row::before {
+    transition: opacity 140ms ease-out;
+  }
+
+  .stepper button:enabled:active,
+  .choices button:active,
+  .heading button:active,
+  .add:active {
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet.sheet,
+  .scrim.scrim {
+    transition: none;
+  }
+
+  .sheet.sheet[data-starting-style],
+  .sheet.sheet[data-ending-style] {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* A real account's rule: a typed weekly limit, the settle option, the statement before a first signature, turn-off */
+.week .limits:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.other {
+  margin-top: 12px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.real {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.quiet {
+  justify-self: start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 12px;
+  align-items: start;
+  min-height: 44px;
+  text-align: left;
+  font-size: 14.5px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--action);
+}
+
+.check small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink3);
+}
+
+.onNow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14.5px;
+  color: var(--ink2);
+}
+
+.onNow b {
+  color: var(--gain);
+}
+
+.onNow button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: var(--seg-track);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.onNow button:disabled {
+  color: var(--ink3);
+}
+
+.footer .check {
+  margin-top: 12px;
+}
+
+.footer .cannot {
+  margin-top: 10px;
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+
+@supports selector(:has(*)) {
+  .week .limits:has(> :nth-child(4))::before {
+    width: calc((100% - 32px) / 4);
+  }
+
+  .limits:has(button:nth-child(4)[aria-pressed="true"])::before {
+    transform: translateX(calc(300% + 24px));
+  }
+}
+
+/* the rehearsal's own button, from the app's shared parts */
+.real :global(.btn) {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 22px;
+  background: var(--seg-track);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 600;
+}

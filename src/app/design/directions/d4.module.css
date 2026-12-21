@@ -1,0 +1,527 @@
+/* "Payment account, live". Between flat and glossy: one solid coloured surface for the balance, white cards with a
+   soft, tight shadow on a tinted ground, filled pill buttons that press. No glass, no glow, no gradient text.
+   Depth has three stops (data-depth 0, 1, 2) and the balance surface two colours (data-tint), switched from the gallery bar. */
+/* Colours are the brand scales (palette.ts), written out so this direction stands alone: ink and paper are the
+   neutral scale, the action is blue 600, green is 500 for fills and 700 for words; the dark theme takes its ends. */
+.theme {
+  color-scheme: light;
+  --bg: #f0f2f7; --surface: #ffffff; --ink: #080e1b; --ink2: #384153; --ink3: #525b6c; --line: #e2e6ee; --line2: #cfd4de; --hover: #f9fafd;
+  --action: #0000ff; --action-ink: #ffffff; --gain: #00683f; --loss: #cb1e21; --pending: #885700; --kept: var(--hero); --inv: #04a668; --art-kept: #e4edff; --art-inv: #d5f7e2;
+  --tab-on: #ffffff; --seg-track: #e2e6ee; --seg-on: #ffffff; --mark: #04a668; --hero: #0000ff; --hero-ink: #ffffff;
+  --card-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 10px 24px -16px rgb(15 23 42 / 0.2); --card-edge: transparent;
+  --card-drop: drop-shadow(0 1px 1px rgb(15 23 42 / 0.05)) drop-shadow(0 8px 10px rgb(15 23 42 / 0.08)); /* the shadow for a cut card, which box-shadow cannot follow */
+  --sheen: linear-gradient(135deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 46%); --pill-shadow: 0 1px 2px rgb(15 23 42 / 0.14);
+  font-family: var(--d-sans), system-ui, sans-serif; font-size: 15px; line-height: 1.4; color: var(--ink); -webkit-font-smoothing: antialiased;
+}
+.page[data-depth="0"] { --bg: #f6f7f9; --card-shadow: none; --card-drop: none; --card-edge: var(--line2); --sheen: none; --pill-shadow: none; }
+.page[data-depth="2"] {
+  --bg: #e9edf4;
+  --card-shadow: inset 0 1px 0 #ffffff, 0 2px 4px rgb(15 23 42 / 0.07), 0 30px 50px -22px rgb(15 23 42 / 0.42);
+  --sheen: linear-gradient(135deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0) 42%), linear-gradient(to top, rgb(0 0 0 / 0.26), rgb(0 0 0 / 0) 58%);
+  --pill-shadow: inset 0 1px 0 #ffffff, 0 8px 16px -6px rgb(0 0 0 / 0.42);
+  --pill-edge: inset 0 1px 0 rgb(255 255 255 / 0.3);
+  --well: inset 0 2px 4px rgb(15 23 42 / 0.16); --well-bg: #f1f4f8;
+  --hero-edge: inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 -1px 0 rgb(0 0 0 / 0.25),;
+}
+.page[data-tint="olive"] { --hero: #55652a; --mark: #55652a; }
+/* Dark: the same page at night. The balance card keeps its colour; everything else goes to deep slate. */
+/* the real app sets the theme on <html> before the first paint: these pages follow it at once, with no light frame first */
+.dark, :global(html[data-theme="dark"]) .page[data-live] {
+  --tab-on: #3a4458;
+  color-scheme: dark;
+  --bg: #080e1b; --surface: #121928; --ink: #f9fafd; --ink2: #cfd4de; --ink3: #9ea5b2; --line: #212a3b; --line2: #384153; --hover: #1a2233;
+  --gain: #24c27d; --loss: #fb766a; --pending: #f7a830; --kept: #316bfd; --inv: #24c27d; --art-kept: #10182c; --art-inv: #0f2a22; --seg-track: #1e242e; --seg-on: #2e3644; --chip: #2a313e; --mark: #24c27d;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 14px 28px -18px rgb(0 0 0 / 0.75); --card-edge: #1f2530;
+  --card-drop: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)) drop-shadow(0 10px 12px rgb(0 0 0 / 0.4));
+}
+.dark.page[data-depth="0"] { --bg: #0c0f15; --card-edge: var(--line2); }
+.dark.page[data-depth="2"] { --bg: #090c11; --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 2px 4px rgb(0 0 0 / 0.5), 0 30px 50px -22px rgb(0 0 0 / 0.9); --well: inset 0 2px 4px rgb(0 0 0 / 0.5); --well-bg: #10141b; }
+
+.page { flex: 1 0 auto; width: 100%; min-height: 100dvh; background: var(--bg); display: flex; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+.page { position: relative; }
+.header, .main, .landing, .foot { position: relative; z-index: 1; }
+.backdrop { position: absolute; z-index: 0; inset: 0 0 auto 0; width: 100%; height: 640px; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent); }
+.backdrop path:first-child { fill: var(--art-kept); }
+.backdrop path:last-child { fill: var(--art-inv); }
+.page button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.page :is(h1, h2, p, ul, ol, dl, dd), .sheet :is(h2, p, ol, dl, dd) { margin: 0; padding: 0; }
+.page :is(ul, ol), .sheet ol { list-style: none; }
+.page a:not(:global(.btn)) { color: inherit; text-underline-offset: 3px; } /* the app's own button links keep their label colour */
+.page :focus-visible, .sheet :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.page [data-up] { color: var(--gain); }
+.page [data-down] { color: var(--loss); }
+.inv { color: var(--gain); }
+
+.header { width: 100%; max-width: 1228px; margin: 0 auto; height: 64px; padding: 0 24px; display: flex; align-items: center; gap: 28px; }
+.nav { display: flex; gap: 4px; }
+.nav a { padding: 8px 12px; border-radius: 12px; font-size: 14.5px; font-weight: 500; color: var(--ink2); text-decoration: none; }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current] { color: var(--ink); background: var(--seg-track); font-weight: 600; }
+.headerRight { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13.5px; color: var(--ink2); }
+.connect { appearance: none; border: 0; height: 44px; padding: 0 18px; border-radius: 20px; background: var(--action); color: var(--action-ink); font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-shadow); }
+.connect:active { transform: scale(0.97); }
+
+.main { width: 100%; max-width: 1228px; margin: 0 auto; padding: 8px 24px 72px; }
+.board { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; }
+.deskNav, .buys { display: none; }
+.colA, .colB { display: grid; gap: 20px; min-width: 0; }
+.activity { grid-column: 1 / -1; }
+
+/* The balance: the one coloured surface on the page. */
+.hero { position: relative; padding: 24px 24px 22px; border-radius: 20px; background: var(--hero); background-image: var(--sheen); color: var(--hero-ink); box-shadow: var(--hero-edge, ) var(--card-shadow); }
+.hero { overflow: hidden; }
+.hero > * { position: relative; }
+.heroArt { position: absolute !important; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.heroArt path:first-child { fill: rgb(0 0 0 / 0.17); }
+.heroArt path:last-child { fill: rgb(255 255 255 / 0.13); }
+.heroLabel { display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; font-weight: 500; }
+.heroLabel > span:last-child { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; opacity: 0.92; }
+.heroFigure { font-size: 54px; line-height: 1.08; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+.heroSub { font-size: 14.5px; font-variant-numeric: tabular-nums; opacity: 0.94; }
+.heroLink { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.heroActions { display: flex; gap: 8px; margin-top: 20px; }
+.pill { appearance: none; border: 0; height: 46px; padding: 0 18px; border-radius: 23px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: rgb(255 255 255 / 0.17); color: inherit; font: inherit; font-size: 14.5px; font-weight: 600; white-space: nowrap; cursor: pointer; box-shadow: var(--pill-edge, none); }
+.pillMain { background: #ffffff; color: #0b1020; box-shadow: var(--pill-shadow); }
+.cta { height: 54px; padding: 0 26px; border-radius: 27px; background: var(--action); color: var(--action-ink); font-size: 16px; box-shadow: var(--pill-shadow); }
+
+/* A card with a control in its top-right corner, cut around it by one rounded step, as the stock choice cards are cut
+   around their check. The surface is drawn by ::before so the card's filter can still cast the shadow the cut clips. */
+.cut { --cut-btn: 32px; --r: calc(var(--cut-btn) / 2 + 5px); }
+.cut > .cardHead { margin-right: calc(2 * var(--r) - 14px); }
+.cutBtn { position: absolute; z-index: 1; top: calc(var(--r) - var(--cut-btn) / 2); right: calc(var(--r) - var(--cut-btn) / 2); width: var(--cut-btn); height: var(--cut-btn); display: grid; place-items: center; padding: 0; border: 1px solid var(--card-edge); border-radius: 50%; background: var(--surface); color: var(--ink2); filter: var(--card-drop); cursor: pointer; transition: color 150ms ease-out, transform 150ms ease-out; }
+.cutBtn::after { content: ""; position: absolute; inset: -6px; } /* a 44px target */
+.cutBtn:hover { color: var(--ink); }
+.cutBtn:active { transform: scale(0.94); }
+.cutBtn:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+@supports (clip-path: polygon(round 1px, 0 0, 1px 0, 1px 1px)) {
+  .card.cut { background: none; border-color: transparent; box-shadow: none; isolation: isolate; filter: var(--card-drop); }
+  .card.cut::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--r); background: var(--surface); border: 1px solid var(--card-edge); clip-path: polygon(round var(--r), 0 0, calc(100% - 2 * var(--r)) 0, calc(100% - 2 * var(--r)) calc(2 * var(--r)), 100% calc(2 * var(--r)), 100% 100%, 0 100%); }
+}
+.card { position: relative; padding: 18px 20px 20px; border-radius: 18px; background: var(--surface); border: 1px solid var(--card-edge); box-shadow: var(--card-shadow); min-width: 0; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-bottom: 12px; }
+.cardHead h2 { font-size: 15.5px; font-weight: 650; }
+.cardNum { font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.on { margin-left: 6px; font-size: 13px; font-weight: 650; color: var(--gain); }
+.iconBtn { position: relative; appearance: none; border: 0; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: var(--ink2); cursor: pointer; flex: none; }
+.iconBtn:hover { color: var(--ink); }
+/* Small controls keep their look but answer to a 48px touch (Google's accessibility guidance; Apple asks for 44pt). */
+.iconBtn::after, .ghost::after, .laneBtn::after, .more::after { content: ""; position: absolute; inset: -6px; }
+.heroLink, .mixLink { position: relative; }
+.heroLink::after, .mixLink::after, .more::after { content: ""; position: absolute; inset: -12px -8px; } /* a 44px touch around small links */
+.ghost { position: relative; appearance: none; border: 0; height: 38px; padding: 0 15px; border-radius: 19px; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.more { position: relative; font-size: 13.5px; font-weight: 500; }
+
+.avatar { box-shadow: var(--well, none); display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; background: var(--seg-track); color: var(--ink2); font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.payHead { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.payWho, .payAmt { display: grid; min-width: 0; }
+.payWho b { font-size: 16.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.payWho small, .payAmt small { font-size: 13px; color: var(--ink3); }
+.payAmt { text-align: right; }
+.payAmt b { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.payAmt small { font-weight: 650; }
+.page [data-state="Investing"], .sheet [data-state="Investing"] { color: var(--pending); }
+.page [data-state="Invested"], .page [data-state="Bought"] { color: var(--gain); }
+
+.split { display: grid; gap: 10px; margin-top: 18px; }
+.track { display: flex; gap: 3px; height: 14px; border-radius: 7px; background: var(--seg-track); overflow: hidden; box-shadow: var(--well, none); }
+.track i { display: block; flex-basis: 0; height: 100%; border-radius: 2px; }
+.kept { background: var(--kept); }
+.leg { background: var(--inv); }
+.splitNums { display: flex; justify-content: space-between; gap: 12px; }
+.splitNums span { display: grid; gap: 1px; }
+.splitNums span:last-child { text-align: right; justify-items: end; }
+.splitNums small { font-size: 12.5px; color: var(--ink3); }
+.splitNums b { display: inline-flex; align-items: center; gap: 6px; font-size: 18.5px; font-weight: 700; letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }
+.lane { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.laneWord { font-size: 13.5px; font-weight: 650; color: var(--pending); }
+.laneBtn { position: relative; min-height: 36px; appearance: none; border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 4px; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.laneDetails { display: none; }
+.handoff { padding: 4px 11px; font-size: 15px; }
+.laneSlot { position: relative; display: flex; justify-content: flex-end; align-items: center; min-height: 34px; }
+.chip { position: relative; z-index: 6; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 7px; border-radius: 18px; background: var(--seg-track); color: var(--ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.amt { display: inline-block; padding: 2px 8px; background: var(--chip, #0b1020); color: #ffffff; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 8px 16px -8px rgb(11 16 32 / 0.55); }
+.laneLogos { display: inline-flex; gap: 4px; }
+.fan { border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); transform: translateX(calc((var(--n) - 1 - var(--i)) * 11px)); transition: transform 320ms cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+.lane:hover .fan, .laneLogos:focus-within .fan, .laneLogos[data-fan] .fan { transform: none; }
+.drawn { margin-right: 4px; vertical-align: -2px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.drawn circle { --len: 54; stroke-dasharray: 54; }
+.drawn path { --len: 13; stroke-dasharray: 13; }
+@media (prefers-reduced-motion: no-preference) { .drawn circle { animation: draw 420ms ease-out both; } .drawn path { animation: draw 240ms 330ms ease-out both; } }
+@keyframes draw { from { stroke-dashoffset: var(--len); } }
+.swipe { position: relative; overflow: hidden; }
+.swipeActs { position: absolute; inset: 6px 0 6px auto; display: flex; gap: 6px; }
+.swipeActs :is(button, a) { appearance: none; border: 0; width: 72px; border-radius: 16px; display: grid; place-items: center; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; text-decoration: none; cursor: pointer; }
+.swipeActs button { background: var(--chip, #0b1020); color: #ffffff; }
+.swipeFace { position: relative; background: var(--surface); touch-action: pan-y; overflow: hidden; }
+.rowStay { display: grid; }
+
+.pots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; text-align: center; padding-top: 6px; }
+.pots[hidden] { display: none; }
+.pots li { display: grid; justify-items: center; min-width: 0; }
+.pot { position: relative; width: 58px; height: 58px; display: grid; place-items: center; margin-bottom: 6px; border-radius: 50%; background: var(--well-bg, transparent); box-shadow: var(--well, none); }
+.pot svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ringBg, .ring { fill: none; stroke-width: 4; }
+.ringBg { stroke: var(--seg-track); }
+.ring { stroke: var(--inv); stroke-linecap: round; transition: stroke-dashoffset 600ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tag { position: absolute; z-index: 7; top: -6px; right: -14px; }
+.fly { position: fixed; z-index: 49; margin: 0; pointer-events: none; }
+.potBtn, .mixLink { appearance: none; border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+.potBtn { display: grid; justify-items: center; min-width: 0; width: 100%; border-radius: 14px; }
+.potBtn:active .pot { transform: scale(0.95); }
+.mixLink { margin-right: auto; text-align: left; font-size: 13px; font-weight: 500; color: var(--ink2); text-decoration: underline; text-underline-offset: 3px; min-height: 34px; }
+.potName { max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.potNum { font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.potGain { font-size: 12px; font-weight: 650; color: var(--ink3); font-variant-numeric: tabular-nums; }
+
+.ruleRow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.ruleBig { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink2); }
+.ruleBig b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink); }
+.ruleBig b.inv { color: var(--gain); }
+.ruleLogos { display: inline-flex; gap: 4px; }
+.week { display: grid; gap: 8px; margin-top: 14px; }
+.week > span:first-child { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--ink2); }
+.week b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.meter { height: 8px; border-radius: 4px; background: var(--seg-track); overflow: hidden; box-shadow: var(--well, none); }
+.meter i { display: block; height: 100%; border-radius: 4px; background: var(--ink); }
+
+.rows li + li { border-top: 1px solid var(--line); }
+.row { appearance: none; width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rowMain { display: grid; min-width: 0; }
+.rowMain b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rowMain small { font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rowMain i { font-style: normal; font-weight: 650; color: var(--ink2); }
+.rowAmt { display: grid; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rowAmt[data-in] { font-weight: 650; }
+.rowAmt small { font-size: 12.5px; font-weight: 400; color: var(--ink3); }
+
+/* The heads-up: a dark pill that drops from the top, opens to say what happened, and leaves. */
+.headsHost { position: fixed; z-index: 48; top: calc(var(--bar-h, 44px) + 10px); left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
+.heads { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px; background: var(--chip, #0b1020); color: #ffffff; box-shadow: 0 16px 30px -16px rgb(11 16 32 / 0.7); pointer-events: auto; }
+.headsIcon { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--inv); }
+.headsText { display: grid; padding-right: 16px; white-space: nowrap; }
+.headsText b { font-size: 14.5px; font-weight: 650; }
+.headsText span { font-size: 13px; opacity: 0.82; font-variant-numeric: tabular-nums; }
+
+/* Details: a sheet from the bottom on phones, a centred panel on wide screens. */
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgb(11 16 32 / 0.42); transition: opacity 200ms ease-out; }
+.scrim[data-starting-style], .scrim[data-ending-style] { opacity: 0; }
+.sheetView { position: fixed; inset: 0; z-index: 51; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.sheet { pointer-events: auto; width: min(480px, calc(100vw - 32px)); max-height: 88dvh; overflow-y: auto; display: grid; gap: 16px; padding: 22px 22px 24px; border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 30px 60px -30px rgb(11 16 32 / 0.5); transition: transform 260ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 200ms ease-out; min-height: 0; }
+.sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(20px) scale(0.98); opacity: 0; }
+.grab { display: none; justify-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--line2); }
+.sheetHead { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.sheetTitle { margin: 0; font-size: 17px; font-weight: 650; }
+.sheetTitle small { display: block; font-size: 13px; font-weight: 400; color: var(--ink3); }
+.sheetAmt { font-size: 40px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); opacity: 0.45; transition: opacity 250ms ease-out; }
+.steps li[data-done] { opacity: 1; }
+.steps li > span:nth-child(2) { display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; font-weight: 500; }
+.steps small { flex-basis: 100%; font-size: 13px; font-weight: 400; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.steps b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.tick { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: transparent; transition: background 250ms ease-out, color 250ms ease-out; }
+.steps li[data-done] .tick { background: var(--inv); color: #ffffff; }
+.sheetNote { padding: 10px 12px; border-radius: 12px; background: var(--seg-track); font-size: 13.5px; color: var(--ink2); }
+.checks div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.checks dt { color: var(--ink2); }
+.sheet:focus-visible { outline: none; } /* the sheet is not a control; focus rings belong to what is inside it */
+.steps a { color: var(--ink); font-size: 13.5px; font-weight: 600; text-underline-offset: 3px; }
+.sheetLink { justify-self: start; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; font-weight: 600; text-underline-offset: 3px; }
+
+/* Landing: the pitch, and beside it the account doing its job. */
+.landing { width: 100%; max-width: 1228px; margin: 0 auto; padding: clamp(24px, 5vw, 64px) 24px 96px; display: grid; grid-template-columns: minmax(0, 1fr) 404px; gap: clamp(32px, 7vw, 96px); align-items: center; }
+.pitch { display: grid; gap: 22px; justify-items: start; }
+.pitch h1 { font-size: clamp(40px, 5.6vw, 74px); line-height: 1; font-weight: 750; letter-spacing: -0.045em; text-wrap: balance; max-width: 11ch; position: relative; isolation: isolate; } /* its own layer: the falling coins sit behind the words */
+.pitch p { font-size: 18px; color: var(--ink2); max-width: 42ch; }
+.pitch > p { position: relative; } /* in front of the coins that fall from the headline */
+.tryCard { justify-self: stretch; display: grid; gap: 14px; max-width: 520px; }
+.tryPay { font-size: 18px; font-weight: 650; }
+.tryInput { font: inherit; }
+.trySplit { display: grid; gap: 8px; font-size: 14px; font-weight: 600; }
+.trySplit > span { display: flex; justify-content: space-between; }
+.trySplit input { appearance: none; width: 100%; height: 24px; background: none; cursor: pointer; }
+.trySplit input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--kept) var(--v), var(--inv) var(--v)); }
+.trySplit input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(to right, var(--kept) var(--v), var(--inv) var(--v)); }
+.trySplit input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%; background: #ffffff; border: 1px solid var(--line2); box-shadow: 0 2px 5px rgb(11 16 32 / 0.3); }
+.trySplit input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #ffffff; border: 1px solid var(--line2); box-shadow: 0 2px 5px rgb(11 16 32 / 0.3); }
+.tryPicks { display: flex; flex-wrap: wrap; column-gap: 8px; margin-bottom: -8px; }
+.tryPicks button { margin-bottom: 8px; } /* row spacing as a margin, so a row break adds no gap */
+.pickBreak { display: none; flex-basis: 100%; height: 0; }
+@media (min-width: 721px) { .pickBreak { display: block; } }
+.tryPicks button { appearance: none; position: relative; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 9.5px; overflow: hidden; white-space: nowrap; border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tryPicks button[data-open] { padding-right: 14px; }
+.tryPicks button[aria-pressed="true"] { border-color: var(--ink); background: var(--seg-track); }
+.pickLogo { display: grid; flex: none; }
+.pickName { display: block; }
+.below { position: relative; z-index: 1; } /* the real page's own sections, under the pitch */
+.landing:focus, .main:focus { outline: none; } /* the skip link lands here; it is not a control */
+.pitchCta { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; font-size: 14px; color: var(--ink2); }
+.with { display: grid; grid-template-columns: repeat(2, max-content); gap: 10px 28px; margin-top: 10px !important; font-size: 14px; color: var(--ink2); }
+.with li { display: flex; align-items: center; gap: 8px; }
+.stage { position: relative; display: grid; gap: 14px; }
+.stageNote { position: absolute; z-index: 10; top: -30px; left: 0; right: 0; height: 0; }
+.stageNote .headsHost { position: absolute; top: 0; }
+@media (max-width: 720px) { .stageNote { top: -12px; } } /* stacked under the pitch: the notice rides the top edge of the card, clear of the words above */
+
+.appFoot { position: relative; z-index: 1; margin-top: auto; display: grid; justify-items: center; gap: 4px; }
+.foot { margin: auto 0 0 !important; padding: 20px 24px; text-align: center; font-size: 13px; color: var(--ink3); }
+.tabbar { display: none; }
+
+@media (max-width: 960px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .landing { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .stage { width: min(404px, 100%); }
+}
+@media (max-width: 360px) { .pill svg { display: none; } .pill { font-size: 13.5px; padding: 0 6px; } .heroFigure { font-size: 40px !important; } .payAmt b { font-size: 18px; } }
+/* A tab comes in from the side it sits on. Only position moves, so the page is never hidden waiting for it. */
+@media (prefers-reduced-motion: no-preference) { .board { animation: tab-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1); } }
+@keyframes tab-in { from { transform: translateX(var(--from, 0px)); } }
+/* Phones: one column, rounder, a tab bar whose chosen block slides. */
+@media (max-width: 720px) {
+  .header { padding: 0 14px; gap: 10px; }
+  .header > :first-child { flex: none; }
+  .headerRight { gap: 6px; min-width: 0; }
+  .header { height: 56px; padding: 0 16px; }
+  .nav, .sample, .headerRight .ghost { display: none; }
+  .connect { height: 44px; padding: 0 16px; font-size: 14px; }
+  .main { padding: 2px 14px 112px; }
+  .board { gap: 12px; }
+  .colA, .colB { gap: 12px; }
+  .main[data-tab="home"] .rows li:nth-child(n + 5), .main[data-tab="activity"] :is(.heroRow, .colA, .colB, .after), .main[data-tab="stocks"] :is(.heroRow, .colA, .activity) { display: none; }
+  .hero { padding: 20px 20px 18px; border-radius: 30px; }
+  .heroFigure { font-size: 46px; }
+  .heroActions { gap: 6px; margin-top: 18px; }
+  .pill { flex: 1; padding: 0 8px; gap: 6px; font-size: 14px; }
+  .card { padding: 16px 16px 18px; border-radius: 26px; }
+  .cut { --cut-btn: 40px; --r: calc(var(--cut-btn) / 2 + 6px); }
+  .cut > .cardHead { margin-right: calc(2 * var(--r) - 10px); }
+  /* beside the corner button the line is short: the mix link takes its own row under the title, as on a desktop */
+  .cut > .cardHead:has(> .mixLink) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title num" "mix num"; row-gap: 0; }
+  .cut > .cardHead:has(> .mixLink) > h2 { grid-area: title; }
+  .cut > .cardHead:has(> .mixLink) > .mixLink { grid-area: mix; justify-self: start; min-height: 28px; margin: 0; }
+  .cut > .cardHead:has(> .mixLink) > .cardNum { grid-area: num; }
+  .pot { width: 52px; height: 52px; }
+  .tag { right: -12px; }
+  .sheetView { align-items: flex-end; }
+  .sheet { width: 100%; padding: 10px 20px calc(24px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0; transform: translateY(var(--drawer-swipe-movement-y, 0px)); transition: transform 300ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+  .sheet[data-starting-style], .sheet[data-ending-style] { transform: translateY(100%); opacity: 1; }
+  .sheet[data-swiping] { transition: none; }
+  .grab { display: block; }
+  /* On a phone the account playing comes straight after the headline; the controls to try it follow. */
+  .landing { padding: 12px 14px 72px; gap: 16px; }
+  .pitch { display: contents; }
+  .pitch h1, .pitch > p { justify-self: center; text-align: center; } /* the subtitle only: the try card's own "If $… lands" line keeps its place */
+  .pitch h1 { order: 1; } .pitch > p { order: 2; } .stage { order: 3; margin-top: 18px; } .tryCard { order: 4; } .pitchCta { order: 5; } .with { order: 6; justify-self: center; }
+  .pitchCta .cta { flex: none; height: 54px; }
+  .pitch p { font-size: 16.5px; }
+  .pitchCta { flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+  .with { grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: left; font-size: 13px; }
+  .page:has(> .appFoot) .main { padding-bottom: 12px; }
+  .appFoot { padding-bottom: calc(96px + env(safe-area-inset-bottom)); } /* clear of the tab bar */
+  .foot { display: none; }
+  .tabbar { display: block; position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 62%, transparent); }
+  .tabbar > div { display: grid; grid-template-columns: repeat(3, 1fr); padding: 5px; border-radius: 20px; background: var(--surface); box-shadow: var(--card-shadow); border: 1px solid var(--card-edge); }
+  .tabbar button { position: relative; appearance: none; border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 8px 0 7px; color: var(--ink3); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .tabbar button[aria-pressed="true"] { color: var(--ink); }
+  .tabbar button > :not(.thumb) { position: relative; z-index: 1; }
+  .tabIcon { display: grid; }
+  .main { overscroll-behavior-y: contain; }
+  .thumb { position: absolute; inset: 0; background: var(--seg-track); }
+}
+.off { margin-left: 6px; font-size: 13px; font-weight: 650; color: var(--ink3); }
+.card > .cardHead:only-child { margin-bottom: 0; }
+.notices, .extra, .heroRow, .after { grid-column: 1 / -1; display: grid; gap: 20px; min-width: 0; }
+/* Phones: the Stocks tab's extra content sits after the pots card, so the column opens into the page for that tab. */
+@media (max-width: 720px) {
+  .notices, .extra { gap: 12px; }
+  .main[data-tab="activity"] .extra { display: none; }
+  .main[data-tab="home"] .extra { order: 1; } /* up or down against keeping it in USDC: on home too, above the activity */
+  .main[data-tab="home"] .activity { order: 2; }
+  .main[data-tab="stocks"] .board:has(> .extra) .colB { display: contents; }
+  .main[data-tab="stocks"] .board:has(> .extra) .colB > :not(:first-child) { order: 2; }
+  .main[data-tab="stocks"] .extra { order: 1; }
+  .main[data-tab="stocks"] .after { order: 3; }
+}
+
+/* Desktop: its own layout, as the phone has its own. Tabs as on the phone (Home, Activity, Stocks), a short balance band
+   instead of a tall card, and cards side by side always end on one line. ?desk= picks where the tabs sit. */
+@media (min-width: 721px) {
+  .deskNav { display: flex; gap: 4px; width: max-content; margin: 4px 0 20px; padding: 4px; border-radius: 16px; background: var(--seg-track); }
+  .deskNav button { appearance: none; border: 0; background: none; height: 40px; padding: 0 16px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; color: var(--ink2); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+  .deskNav button:hover { color: var(--ink); }
+  .deskNav button[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: var(--pill-shadow); }
+
+  .board { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: stretch; }
+  .activity { grid-column: 1 / -1; }
+  .colA, .colB { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .colA > .card, .colB > .card { display: flex; flex-direction: column; }
+  .colA > .card, .colB > .card:last-child { flex: 1 0 auto; } /* the shorter column's last card grows: both end on one line */
+  .colB .week { margin-top: auto; padding-top: 14px; }
+
+  /* the balance as a band: figure on the left, actions on the right */
+  .heroRow .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label label" "fig acts" "sub acts"; column-gap: 28px; padding: 16px 24px; border-radius: 22px; }
+  .heroRow .heroLabel { grid-area: label; }
+  .heroRow .heroFigure { grid-area: fig; font-size: 38px; margin: 2px 0 0; }
+  .heroRow .heroSub { grid-area: sub; }
+  .heroRow .hero .heroActions { grid-area: acts; align-self: end; margin-top: 0; container-type: normal; } /* a size container gets no width in an auto column; outranks the phone rule (.pills.pills) */
+  .colA .buys { display: grid; margin-top: 16px; border-top: 1px solid var(--line); } /* the dashboard only; the landing's demo keeps its phone shape */
+  .buys li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 38px; font-size: 14px; opacity: 0.35; transition: opacity 240ms ease-out; }
+  .buys li + li { border-top: 1px solid var(--line); }
+  .buys li[data-on] { opacity: 1; }
+  .buys span { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .buys small { font-size: 13px; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  .buys b { min-width: 72px; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .colA .split { margin-bottom: 0; }
+  .colA .lane { margin-top: auto; }
+  .colA .buys + .lane { border-top: 1px solid var(--line); }
+  .colA .buys + .lane .laneLogos, .colA .buys + .lane .laneCount { display: none; } /* the list above already shows them: the row only opens the details */
+  .colA .buys + .lane .laneDetails { display: inline; }
+  .pots { grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); }
+  .cardHead:has(> .mixLink) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title num" "mix num"; row-gap: 0; }
+  .cardHead:has(> .mixLink) > h2 { grid-area: title; }
+  .cardHead:has(> .mixLink) > .mixLink { grid-area: mix; justify-self: start; min-height: 28px; margin: 0; }
+  .cardHead:has(> .mixLink) > .cardNum { grid-area: num; }
+  .rowAmt { grid-auto-flow: column; grid-template-columns: 76px 112px; align-items: baseline; column-gap: 12px; }
+  .rowAmt small { order: -1; font-size: 13px; }
+  .main[data-tab="activity"] .more { display: none; }
+
+  .main[data-tab="home"] .rows li:nth-child(n + 6) { display: none; }
+  .main[data-tab="home"] .extra { order: 1; } /* up or down against keeping it in USDC: on the desktop home too, above the activity */
+  .main[data-tab="home"] .activity { order: 2; }
+  .main[data-tab="activity"] :is(.heroRow, .colA, .colB, .after, .extra) { display: none; }
+  .main[data-tab="stocks"] :is(.heroRow, .colA, .activity) { display: none; }
+  .main[data-tab="stocks"] .colB { display: contents; }
+  .main[data-tab="stocks"] .colB > .card { flex: none; }
+  .main[data-tab="stocks"] .extra { order: -1; }
+  .main[data-tab="stocks"] .notices { order: -2; }
+
+  /* one column: everything stacked in a reading width, nothing side by side */
+  .main[data-desk="column"] { max-width: 760px; }
+  .main[data-desk="column"] .board { grid-template-columns: minmax(0, 1fr); }
+  .main[data-desk="column"] .colB { display: contents; }
+  .main[data-desk="column"] .colB > .card { flex: none; }
+}
+/* sidebar: the tabs in a column on the left, the board beside them. Narrower screens keep the top track. */
+@media (min-width: 1152px) {
+  .main[data-desk="side"] { display: grid; grid-template-columns: 160px minmax(0, 1fr); column-gap: 24px; align-items: start; }
+  .main[data-desk="side"] .deskNav { position: sticky; top: 16px; flex-direction: column; width: auto; margin: 0; padding: 5px; }
+  .main[data-desk="side"] .deskNav button { justify-content: flex-start; height: 44px; padding: 0 14px; }
+}
+@media (min-width: 721px) and (max-width: 960px) {
+  .board { grid-template-columns: minmax(0, 1fr); }
+  .colB { display: contents; }
+  .colB > .card { flex: none; }
+}
+
+/* The landing, wide: one row in the order the money moves. The try card (with its Connect button at its foot), the
+   payment it becomes, then the balance over the stocks it bought. The headline sits above; every column ends on one line. */
+@media (min-width: 1152px) and (prefers-reduced-motion: reduce) { .landing [data-held] { opacity: 1 !important; } }
+@media (min-width: 1152px) {
+  .landing { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: "h1 h1 h1" "sub sub sub" "try pay bal" "try pay stk" "with with with"; gap: 20px 24px; align-items: stretch; padding-top: clamp(24px, 4vh, 48px); }
+  .pitch, .stage { display: contents; }
+  .pitch h1 { grid-area: h1; max-width: 21ch; font-size: clamp(64px, 6.2vw, 100px); }
+  .pitch > p { grid-area: sub; max-width: 60ch; margin-bottom: 16px; }
+  .tryCard { grid-area: try; max-width: none; align-content: start; padding-bottom: 136px; }
+  .pitchCta { grid-area: try; align-self: end; position: relative; z-index: 2; display: grid; justify-items: start; gap: 10px; padding: 0 20px 20px; } /* the button hugs its label, like the card's other controls */
+  .with { grid-area: with; grid-template-columns: repeat(4, max-content); margin-top: 8px !important; }
+  .stage > .hero { grid-area: bal; }
+  .stage > section[aria-labelledby="d-live"] { grid-area: pay; display: flex; flex-direction: column; }
+  .stage > section[aria-labelledby="d-stocks"] { grid-area: stk; }
+  .stageNote { grid-area: pay; position: relative; top: -30px; align-self: start; left: auto; right: auto; }
+  .landing .buys { display: grid; margin-top: 16px; border-top: 1px solid var(--line); }
+  .landing [data-held] { opacity: 0; } /* the amount is still in the air from the try card (HandOff) */
+  .landing .lane { margin-top: auto; }
+  .landing .buys + .lane { border-top: 1px solid var(--line); }
+  .landing .buys + .lane .laneLogos, .landing .buys + .lane .laneCount { display: none; }
+  .landing .buys + .lane .laneDetails { display: inline; }
+}
+/* Between phones and wide screens: the headline above, the try card beside the account. */
+@media (min-width: 721px) and (max-width: 1151px) {
+  .landing { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "h1 h1" "sub sub" "try stage" "with with"; justify-items: stretch; align-items: start; gap: 20px 24px; }
+  .pitch { display: contents; }
+  .pitch h1 { grid-area: h1; max-width: 16ch; }
+  .pitch > p { grid-area: sub; }
+  .tryCard { grid-area: try; max-width: none; padding-bottom: 136px; }
+  .pitchCta { grid-area: try; align-self: end; position: relative; z-index: 2; display: grid; justify-items: start; gap: 10px; padding: 0 20px 20px; } /* the button hugs its label, like the card's other controls */
+  .with { grid-area: with; }
+  .stage { grid-area: stage; width: auto; }
+}
+
+/* The story (the landing): the sample is said on every card, the cards close into one surface while the split is held,
+   and the steps set the payment by the scroll. */
+.cardTag, .slab { display: none; }
+.cardTag { font-size: 13px; color: var(--ink3); }
+.linked .cardTag { display: block; margin-bottom: 6px; }
+.how { font-size: clamp(30px, 3.2vw, 44px); line-height: 1.06; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; scroll-margin-top: calc(var(--bar-h, 0px) + 8px); }
+.step { display: grid; grid-template-columns: 34px minmax(0, 1fr); column-gap: 16px; align-content: start; scroll-margin-top: calc(var(--bar-h, 0px) + 140px); }
+.num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: var(--ink2); font-size: 14.5px; font-weight: 700; }
+.step[data-on] .num { background: var(--ink); color: var(--surface); }
+.stepText { display: grid; gap: 8px; padding-top: 3px; }
+.stepText h3 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; }
+.stepText p { font-size: 16px; line-height: 1.5; color: var(--ink2); max-width: 46ch; }
+.stepText b { color: var(--ink); font-weight: 650; }
+@keyframes tuck { from { transform: translateY(-84px) scale(0.95); } }
+
+/* Wide: the try card, and beside it the row. Under the try card its four steps; the row stays beside them, where it fits
+   the screen, and the scroll sets its payment. While the split is held the balance and the stocks close up against the
+   payment and read as one slab; let go, and they open out of it. */
+@media (min-width: 1152px) {
+  .linked { --gap: clamp(64px, 5.5vw, 80px); column-gap: var(--gap); grid-template-rows: none; grid-template-areas: "h1 h1 h1" "sub sub sub" "try st st" "with st st" "how st st" "walk st st"; }
+  .linked .stage { grid-area: st; align-self: start; min-height: var(--try-h, 0); position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "pay bal" "pay stk"; gap: 20px var(--gap); }
+  .linked[data-pinned] .stage { position: sticky; top: min(max(calc(var(--bar-h, 0px) + 72px), calc(50vh - 300px)), var(--try-top, 100vh)); } /* never below the try card's own top, so on a tall screen the cards start level */
+  .linked .stageNote { top: -60px; } /* clear of the card's sample line */
+  .linked .with { grid-template-columns: repeat(2, max-content); }
+  .linked .how { grid-area: how; margin-top: 64px; font-size: 34px; }
+  .linked .walk { grid-area: walk; display: grid; gap: 28px; }
+  .linked[data-pinned] .walk { gap: 0; }
+  .linked[data-pinned] .step { min-height: 46vh; padding: 26px 0; border-top: 1px solid var(--line); }
+  .linked[data-pinned] .step:first-child { border-top: 0; }
+  .linked[data-pinned] .step:last-child { min-height: 78vh; }
+  .linked .slab { display: block; position: relative; z-index: -1; grid-area: pay-start / pay-start / pay-end / bal-end; margin-right: var(--gap); border-radius: 18px; background: var(--surface); box-shadow: var(--card-shadow); opacity: 0; transition: opacity 180ms ease-out; pointer-events: none; }
+  .linked[data-setting] .slab { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .linked .stage > :is(.hero, section[aria-labelledby="d-stocks"]) { transition: transform 460ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+    .linked .stage > section[aria-labelledby="d-stocks"] { transition-delay: 70ms; }
+    .linked[data-setting] .stage > :is(.hero, section[aria-labelledby="d-stocks"]) { transition: transform 170ms cubic-bezier(0.4, 0, 0.9, 1); }
+    .linked[data-setting] .stage > .hero { transform: translateX(calc(-1 * var(--gap))); }
+    .linked[data-setting] .stage > section[aria-labelledby="d-stocks"] { transform: translate(calc(-1 * var(--gap)), -20px); }
+  }
+}
+/* Between phones and wide screens: the steps sit under the row, in two columns. */
+@media (min-width: 721px) and (max-width: 1151px) {
+  .linked { grid-template-areas: "h1 h1" "sub sub" "try stage" "with with" "how how" "walk walk"; }
+  .linked .how { grid-area: how; margin-top: 48px; }
+  .linked .walk { grid-area: walk; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 24px; }
+}
+/* Phones: each step's words sit over the card that shows it. */
+@media (max-width: 720px) {
+  .linked { justify-items: stretch; }
+  .linked .stage, .linked .walk { display: contents; }
+  .linked .how { display: none; }
+  .linked .tryCard { order: 3; }
+  .linked .tryPay { order: -1; justify-self: start; text-align: left; font-size: 18px; }
+  .linked .step { margin-top: 18px; }
+  .linked .step:nth-child(1) { order: 2; }
+  .linked .step:nth-child(2) { order: 4; }
+  .linked .stage > section[aria-labelledby="d-live"] { order: 5; }
+  .linked .step:nth-child(3), .linked .stage > .hero { order: 6; }
+  .linked .step:nth-child(4) { order: 7; }
+  .linked .stage > section[aria-labelledby="d-stocks"] { order: 8; }
+  .linked .pitchCta { order: 9; margin-top: 8px; }
+  .linked .with { order: 10; }
+  .linked .stepText h3 { font-size: 20px; }
+  .linked .stepText p { font-size: 15.5px; }
+  .linked .stageNote .headsHost { position: fixed; top: calc(var(--bar-h, 44px) + 10px); }
+}
+/* Stacked: each card comes out from under the one above as it scrolls into view, where the browser has scroll timelines. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 1151px) and (prefers-reduced-motion: no-preference) {
+    .linked .stage > .hero { z-index: 3; }
+    .linked .stage > section[aria-labelledby="d-live"] { z-index: 2; }
+    .linked .stage > section[aria-labelledby="d-stocks"] { z-index: 1; }
+    .linked .stage > :is(section[aria-labelledby="d-live"], section[aria-labelledby="d-stocks"]) { animation: tuck linear both; animation-timeline: view(); animation-range: entry 0% entry 95%; }
+  }
+  @media (max-width: 720px) and (prefers-reduced-motion: no-preference) { /* a phone's order: the payment, then the balance, then the stocks */
+    .linked .stage > section[aria-labelledby="d-live"] { z-index: 3; animation: none; }
+    .linked .stage > .hero { z-index: 2; animation: tuck linear both; animation-timeline: view(); animation-range: entry 0% entry 95%; }
+  }
+}

@@ -1,0 +1,149 @@
+/* Nest's landing on a phone. Everything here sits under .phone (or is a class only the phone tree uses), so the
+   desktop page and today's phone page are untouched. Colours, cards and type are the approved landing's (d4). */
+/* Which tree shows before the page has picked one: a phone never paints the desktop tree, nor a desktop the phone's. */
+.desk, .only { display: contents; }
+.only { display: none; }
+@media (max-width: 720px) { .desk { display: none; } .only { display: contents; } }
+
+/* The site's header stays at the top of the screen for the whole page, as on any website; the story plays under it. */
+/* At the top it lets the page's backdrop show through; it fills in as the page scrolls under it. */
+@media (max-width: 720px) {
+  :global(header):has(~ .only) { position: sticky; top: 0; z-index: 20; height: calc(56px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  :global(header):has(~ .only)::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--bg); }
+  @supports (animation-timeline: scroll()) { :global(header):has(~ .only)::before { animation: fill linear both; animation-timeline: scroll(root); animation-range: 0 40px; } }
+}
+@keyframes fill { from { opacity: 0; } }
+.phone { --head: calc(56px + env(safe-area-inset-top)); position: relative; z-index: 1; width: 100%; display: block; }
+.phone:focus { outline: none; }
+.phone h1 { margin: 0; font-size: clamp(28px, 8.7vw, 38px); line-height: 1.04; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; text-align: center; position: relative; isolation: isolate; }
+
+/* Screen 1: the headline and the try card. It stays put while the stage rises over it. The stage's top shows at the fold
+   whatever the screen's height: sizes are in svh, the screen with the browser's bars showing. */
+.intro { position: sticky; top: var(--head); z-index: 0; box-sizing: border-box; min-height: calc(100svh - var(--head) - 112px); padding: 8px 14px 18px; display: grid; align-content: center; gap: 14px; transition: opacity 260ms ease-out, transform 260ms ease-out; transform-origin: 50% 30%; }
+.phone:not([data-beat="0"]) .intro { opacity: 0.38; transform: scale(0.96); }
+.sub { margin: 0; font-size: 16px; line-height: 1.4; color: var(--ink2); text-align: center; text-wrap: balance; position: relative; }
+.try { display: grid; gap: 12px; min-width: 0; }
+.try input:not([type="range"]) { min-height: 44px; }
+.split input[type="range"] { height: 44px; margin: -10px 0; }
+.chips { display: flex; gap: 8px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding: 0 16px; }
+.chips::-webkit-scrollbar { display: none; }
+.chips button { appearance: none; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px; border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; scroll-snap-align: start; }
+.chips button[aria-pressed="true"] { border-color: var(--ink); background: var(--seg-track); }
+.said { font-size: 14px; font-weight: 600; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.said small { display: block; font-size: 13px; font-weight: 500; color: var(--ink3); }
+.said small[data-bound] { font-weight: 600; color: var(--pending); }
+
+/* The stage. Scroll view: it holds at the top of the screen while its track passes (2.3 beats of 90svh each), then goes
+   on with the page. Tap view: one screen in the page's flow. */
+.track { position: relative; z-index: 1; scroll-margin-top: var(--head); }
+.track::after { content: ""; display: block; height: 207svh; } /* room for the stage to hold in: it cannot hold inside padding */
+.stage { position: sticky; top: var(--head); box-sizing: border-box; min-height: calc(100svh - var(--head)); padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px; background: var(--bg); border-radius: 28px 28px 0 0; box-shadow: 0 -1px 0 var(--line), 0 -18px 30px -24px rgb(11 16 32 / 0.35); overflow: clip; }
+.stage > * { flex: none; }
+
+
+/* One place at the top of the stage, under the site's header, for what speaks: the line before the payment, a heads-up, or the balance as a pill. */
+.slot { position: relative; min-height: 56px; display: grid; align-items: center; justify-items: center; }
+.sign { margin: 0; font-size: 14.5px; line-height: 1.35; font-weight: 600; color: var(--ink2); text-align: center; text-wrap: balance; }
+.heads { max-width: 100%; box-sizing: border-box; }
+.headsText { min-width: 0; }
+.headsText b, .headsText span { overflow: hidden; text-overflow: ellipsis; }
+.pill { width: 100%; box-sizing: border-box; min-height: 56px; padding: 7px 16px 7px 12px; display: flex; align-items: center; gap: 10px; background: var(--hero); color: var(--hero-ink); box-shadow: var(--card-shadow); transform-origin: 50% 0; }
+.pillText { display: grid; min-width: 0; flex: 1; }
+.pillText small { font-size: 12.5px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pillText b { font-size: 19px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pillWord { flex: none; font-size: 13.5px; font-weight: 650; }
+
+.balHold { position: relative; z-index: 2; }
+.balHold:not([data-on]) { height: 0; margin-bottom: -10px; pointer-events: none; }
+.bal { transform-origin: 50% 0; }
+.balFig { transform-origin: 0 60%; }
+.line { position: relative; min-height: 42px; display: grid; align-items: center; }
+.line p { margin: 0; padding: 0 4px; font-size: 15px; line-height: 1.35; color: var(--ink2); text-wrap: pretty; }
+.line b { color: var(--ink); font-weight: 700; }
+
+.card { padding: 14px 16px 12px !important; }
+.tag { margin: 0 0 8px !important; font-size: 12.5px; color: var(--ink3); }
+.avatar { width: 44px; height: 44px; background: #dcecff; color: #0b4a8f; }
+.bar { margin-top: 14px; gap: 0; position: relative; }
+.fill { position: relative; flex: 1; display: flex; height: 100%; }
+.fill > i { position: relative; }
+.leg { box-shadow: -3px 0 0 var(--surface); }
+.whole { position: absolute; inset: 0 0 0 -3px; background: var(--kept); border-radius: 0 !important; }
+.coin { position: absolute; right: -2px; top: 50%; display: grid; margin-top: -9px; }
+.rows { margin: 8px 0 0 !important; }
+.rows > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-top: 1px solid var(--line); font-size: 14.5px; opacity: 0; transform: translateY(8px); }
+.rows > div:first-child { border-top: 0; }
+.rows[data-cut] > div { opacity: 1; transform: none; transition: opacity 220ms ease-out calc(var(--i) * 60ms), transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--i) * 60ms); }
+.rows dt { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 600; }
+.rows dt > span { display: grid; min-width: 0; line-height: 1.2; }
+.rows dt small { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ink3); }
+.rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rows dt small.back { color: var(--pending); }
+.more { display: inline-grid; place-items: center; border-radius: 50%; background: var(--seg-track); color: var(--ink2); font-size: 14px; font-weight: 700; }
+.total { font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pots { padding-top: 2px; }
+.potNum { min-height: 18px; display: block; }
+.none { font-size: 14.5px; color: var(--ink2); }
+.fly { position: absolute; z-index: 5; pointer-events: none; transform: translate(-100%, -50%); }
+.fly b { display: block; }
+.acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 2px; }
+.again { padding: 0 6px; }
+.again { appearance: none; border: 0; background: none; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.with { margin: 20px 14px 0 !important; justify-content: center; }
+
+/* A figure that swaps: both values share one cell while they pass, so nothing around them moves. */
+.swap { position: relative; display: inline-grid; vertical-align: bottom; }
+.swap > span { grid-area: 1 / 1; white-space: nowrap; }
+
+/* The home: the caption has done its work, and the account takes the screen. */
+.stage[data-beat="4"] :is(.line, .tag) { display: none; } /* the balance card says it is a sample */
+.stage[data-beat="4"] { gap: 8px; }
+.sum { margin: 10px 0 2px !important; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sum small { margin-left: 6px; font-size: 13px; color: var(--pending); }
+.sample { margin-left: 6px; font-size: 12.5px; font-weight: 500; color: var(--ink3); }
+/* Short screens: the same stage, tighter. */
+@media (max-height: 600px) {
+  .stage { padding-bottom: 10px; }
+  .stage[data-beat="3"] .line { display: none; }
+  .card { padding: 10px 14px 8px !important; }
+  .bal { padding: 14px 18px 12px !important; }
+  .balFig { font-size: 38px !important; margin: 2px 0 !important; }
+  .acts > :first-child { height: 48px; }
+  .stage[data-beat="4"] { gap: 6px; }
+  .slot { min-height: 48px !important; }
+  .stage[data-beat="4"] :is(.sum, .bal > p:last-child) { display: none; } /* the heads-up and the card's label still say it is a sample */
+  .stage[data-beat="4"] .sum small { display: inline; margin-left: 6px; }
+  .stage { gap: 8px; }
+  .slot { min-height: 52px; }
+  .line { min-height: 36px; }
+  .line p { font-size: 14px; }
+  .rows > div { min-height: 34px; }
+  .stage[data-beat="4"] :global(ul) { padding-top: 0; }
+  .tag { margin-bottom: 4px !important; }
+}
+
+/* Under the story: the rule card's switch, and the indexes as a row to swipe. */
+.switch { appearance: none; position: relative; flex: none; width: 52px; height: 32px; padding: 0; border: 0; border-radius: 16px; background: var(--line2); cursor: pointer; transition: background-color 160ms ease-out; }
+.switch::after { content: ""; position: absolute; inset: -6px; }
+.switch[aria-checked="true"] { background: var(--inv); }
+.switch i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgb(11 16 32 / 0.3); transition: transform 200ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.switch[aria-checked="true"] i { transform: translateX(20px); }
+.tryHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tryHead span { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 650; }
+.tryBar { margin: 12px 0 10px; }
+.swipe { display: flex !important; gap: 12px !important; margin: 0 -14px !important; padding: 4px 14px 12px !important; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 14px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.swipe::-webkit-scrollbar { display: none; }
+.swipe > li { flex: 0 0 82%; scroll-snap-align: start; }
+
+@media (prefers-reduced-motion: reduce) {
+  .intro, .rows[data-cut] > div, .switch i { transition: none; }
+}
+
+.capped { display: block; font-size: 13px; color: var(--pending); }
+
+/* Where the scroll comes to rest in each beat (the stage itself stays put, so these only pace the flicks). */
+.snaps { scroll-snap-type: y proximity; }
+.rest { position: absolute; left: 0; width: 1px; height: 1px; pointer-events: none; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: var(--head); }
+/* What leaves and what arrives share one cell, so a change of beat never adds a row for a frame. */
+.slot > *, .line > * { grid-area: 1 / 1; }
+.pillWord { display: inline-grid; }

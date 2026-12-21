@@ -111,7 +111,6 @@ async function status(account: string) {
   return lines.join("\n");
 }
 
-const GIFT = process.env.GIFT_ADDRESS?.toLowerCase();
 const transfer = parseAbiItem("event Transfer(address indexed from, address indexed to, uint256 value)");
 const NEST = new Set([ROUTER, SPM, REBALANCER, POOL, ...Object.values(POOLS).map((p) => p.pool)].filter(Boolean).map((a) => a!.toLowerCase()));
 const TOKENS = [USDC as Hex, ...STOCKS.filter((s) => PICKABLE.includes(s.ticker)).map((s) => s.token)];
@@ -164,7 +163,7 @@ function eventsFor(account: string, since: number): { key: string; text: string 
   }
   for (const e of db.prepare("SELECT key, text FROM telegram_events WHERE account = ? AND at > ? ORDER BY at").all(account, since) as { key: string; text: string }[]) out.push(e);
   for (const d of db.prepare("SELECT tx_hash, log_index, from_address, amount FROM deposits WHERE account = ? AND at > ? ORDER BY at").all(account, since) as { tx_hash: string; log_index: number; from_address: string; amount: number }[])
-    out.push({ key: `dep:${d.tx_hash}:${d.log_index}`, text: `Landed: ${usd(d.amount)} from ${d.from_address === POOL?.toLowerCase() ? "a private link" : d.from_address === GIFT ? "a Nest egg" : short(d.from_address)}.` });
+    out.push({ key: `dep:${d.tx_hash}:${d.log_index}`, text: `Landed: ${usd(d.amount)} from ${d.from_address === POOL?.toLowerCase() ? "a private link" : short(d.from_address)}.` });
   for (const i of db.prepare("SELECT memo, status, usdc_in, reason, tx_hash, delivered FROM investments WHERE account = ? AND updated_at > ? AND status IN ('confirmed', 'skipped', 'failed') ORDER BY updated_at").all(account, since) as { memo: string; status: string; usdc_in: number; reason: string | null; tx_hash: string | null; delivered: string | null }[])
     out.push({ key: `inv:${i.memo}:${i.status}`, text: i.status === "confirmed" ? `Invested ${usd(i.usdc_in)}: ${bought(i.delivered)}. ${BASESCAN}/tx/${i.tx_hash}` : `Not invested: ${i.reason ?? "kept as USDC."}` });
   for (const r of db.prepare("SELECT memo, status, ticker, units, proceeds, reason, tx_hash, delivered FROM rebalances WHERE account = ? AND updated_at > ? AND status IN ('done', 'skipped', 'failed') ORDER BY updated_at").all(account, since) as { memo: string; status: string; ticker: string; units: number; proceeds: number | null; reason: string | null; tx_hash: string | null; delivered: string | null }[])

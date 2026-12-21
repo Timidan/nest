@@ -1,14 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Azeret_Mono, Chivo_Mono, Martian_Mono, Schibsted_Grotesk, Space_Mono } from "next/font/google";
+import { Onest } from "next/font/google";
 import "./globals.css";
+import { Pwa } from "./pwa";
+import { Splash } from "./splash";
 
-// Type roles: a sans for prose, Space Mono for labels, buttons and figures, and Martian Mono for big numbers.
-// Azeret and Chivo are the other two figure faces the design gallery can switch to; they are not preloaded.
-const sans = Schibsted_Grotesk({ subsets: ["latin"], variable: "--f-sans" });
-const mono = Space_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--f-mono" });
-const martian = Martian_Mono({ subsets: ["latin"], variable: "--f-martian" });
-const azeret = Azeret_Mono({ subsets: ["latin"], variable: "--f-azeret", preload: false });
-const chivo = Chivo_Mono({ subsets: ["latin"], variable: "--f-chivo", preload: false });
+// One family for every role: prose, labels, buttons and figures (figures with tabular digits, set in the stylesheet).
+const sans = Onest({ subsets: ["latin"], variable: "--f-sans" });
 
 // The share card (opengraph-image.tsx) and icon (icon.svg) are picked up from this folder; this names where they live.
 const description = "Get paid in USDC to a wallet you own on Base. A share of every payment buys tokenized US stocks, by your rule.";
@@ -18,22 +15,27 @@ export const metadata: Metadata = {
   description,
   openGraph: { title: "Nest: your pay lands here and invests itself", description, siteName: "Nest", type: "website" },
   twitter: { card: "summary_large_image" },
+  appleWebApp: { capable: true, title: "Nest", statusBarStyle: "default" }, // on an iPhone: Share, then Add to Home Screen
 };
 
 // The browser's own bar takes the page's paper colour in either theme.
 // viewport-fit=cover lets the phone bars at the bottom pad themselves past the home indicator (env(safe-area-inset-bottom)).
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fcf9f2" }, { media: "(prefers-color-scheme: dark)", color: "#15130f" }] };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f0f2f7" }, { media: "(prefers-color-scheme: dark)", color: "#080e1b" }] };
 
 // Light or dark, set before the first paint so a dark page never flashes light: the visitor's choice (the header's
 // button), else their system setting.
 const THEME = `try{var t=localStorage.getItem("nest.theme");document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}`;
 
+// The logo opening as a preloader, the first time /app opens on this device (from the home screen, or in a browser):
+// marks the page before it paints so the app stays covered until <Splash> plays (splash.tsx). <Splash> calls it again
+// on a move into /app without a page load.
+const SPLASH = `window.nestSplash=function(){try{if(location.pathname!=="/app"||matchMedia("(prefers-reduced-motion: reduce)").matches)return;var k="nest.opened."+(matchMedia("(display-mode: standalone)").matches||navigator.standalone?"home":"web");if(localStorage.getItem(k))return;localStorage.setItem(k,"1");document.documentElement.dataset.splash=""}catch(e){}};nestSplash()`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const fonts = [sans, mono, martian, azeret, chivo].map((f) => f.variable).join(" ");
   return (
-    <html lang="en" className={fonts} data-variant="olive" data-figures="martian" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME }} /></head>
-      <body>{children}</body>
+    <html lang="en" className={sans.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME + ";" + SPLASH }} /></head>
+      <body><Splash />{children}<Pwa /></body>
     </html>
   );
 }

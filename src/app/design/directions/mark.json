@@ -1,0 +1,71 @@
+{
+  "slug": "sweep",
+  "name": "Sweep",
+  "idea": "With each payment, the share you chose buys stocks and the rest stays yours to spend.",
+  "rule": "In an 84-unit square, join a quarter circle of radius 38 to a right-facing semicircle of radius 23 and inset the upper corner by 11.79 units.",
+  "viewBox": "0 0 100 100",
+  "guides": [
+    {
+      "el": "rect",
+      "x": 8,
+      "y": 8,
+      "width": 84,
+      "height": 84
+    },
+    {
+      "el": "line",
+      "x1": 69,
+      "y1": 0,
+      "x2": 69,
+      "y2": 100
+    },
+    {
+      "el": "line",
+      "x1": 0,
+      "y1": 46,
+      "x2": 100,
+      "y2": 46
+    },
+    {
+      "el": "line",
+      "x1": 0,
+      "y1": 69,
+      "x2": 100,
+      "y2": 69
+    },
+    {
+      "el": "circle",
+      "cx": 69,
+      "cy": 8,
+      "r": 38
+    },
+    {
+      "el": "circle",
+      "cx": 69,
+      "cy": 8,
+      "r": 26.20943
+    },
+    {
+      "el": "circle",
+      "cx": 69,
+      "cy": 69,
+      "r": 23
+    },
+    {
+      "el": "circle",
+      "cx": 69,
+      "cy": 69,
+      "r": 34.79057
+    }
+  ],
+  "clearspace": 12,
+  "minSize": 16,
+  "wordmark": {
+    "weight": 690,
+    "tracking": -0.037,
+    "capHeight": 0.755,
+    "gap": 0.215
+  },
+  "motion": "The payment lands as one block and a curved gap opens from the top, carrying the smaller piece to the right.",
+  "crop": "18.4 13.4 73.6 41.4"
+}

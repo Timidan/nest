@@ -3,8 +3,13 @@
 // One stock, opened from Your stocks: its price on the Aerodrome pool Nest buys on, over a day, a week or a month, and
 // the user's own position. Hovering the chart (or dragging on a phone) shows the price at that moment.
 import { useEffect, useRef, useState } from "react";
-import { ArrowSquareOut, CircleNotch } from "@phosphor-icons/react";
-import { Said, Sheet, Skeleton, toast, TokenIcon, walletError } from "./ui";
+import { ArrowSquareOut } from "@phosphor-icons/react";
+import { Said, toast, walletError } from "./ui";
+import { Hint, Logo, Seg } from "./design/directions/shared";
+import { LiveSheet, pill } from "./design/directions/parts";
+import d from "./design/directions/d4.module.css";
+import sh from "./design/directions/shared.module.css";
+import a from "./app-parts.module.css";
 import { BASESCAN } from "@/lib/chain";
 import { STOCKS } from "@/lib/stocks";
 
@@ -15,7 +20,7 @@ const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", curren
 const pct = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n * 100).toFixed(2)}%`;
 const when = (t: number, r: Range) => new Date(t).toLocaleString("en-US", r === "1d" ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric", hour: "numeric" });
 
-export type Position = { ticker: string; units: number; paid?: number | null; now?: number | null };
+export type Position = { ticker: string; units: number; paid?: number | null; bought?: number; now?: number | null }; // paid: the cost of `bought`, the units Nest bought
 export type Market = { ticker: string; price: number | null; ref: number | null };
 /** A sell order for the wallet to sign (from /api/sell), and the signed result /api/sell/order takes. */
 export type Order = { spender: string; token: string; allowance: string; start: number; end: number; salt: string; extraData: string };
@@ -41,33 +46,34 @@ export function StockSheet({ position, market, onClose, sell }: { position: Posi
   const price = shown?.[1] ?? market?.price ?? last;
   const change = first && price ? price / first - 1 : null;
   const p = position;
+  const worth = p?.paid && p.bought && p.now ? (p.now * p.bought) / p.units : undefined; // what Nest's own buys are worth now
   return (
-    <Sheet open={!!p} onOpenChange={(o) => !o && onClose()} title={t ? <span className="with-token"><TokenIcon ticker={t} size={22} />{stock?.name ?? t}</span> : ""}>
+    <LiveSheet open={!!p} onClose={onClose} title={t ? stock?.name ?? t : ""} foot={p && t && sell ? <SellBox key={t} ticker={t} sell={sell} onDone={onClose} /> : undefined}>
       {p && t && (
         <>
-          <div className="stock-head">
-            <span className="t-stat-hero">{price ? usd(price) : "-"}</span>
-            <span className="t-body-sm" style={{ color: change === null ? undefined : change >= 0 ? "var(--success)" : "var(--error)" }}>
+          <div className={a.quote}>
+            <Logo t={t} size={44} />
+            <p className={a.price}>{price ? usd(price) : "-"}</p>
+            <p className={`${a.change} ${change === null ? "" : change >= 0 ? a.up : a.down}`}>
               {change === null ? " " : `${pct(change)} ${shown ? `since ${when(points![0][0], range)}, at ${when(shown[0], range)}` : SINCE[range]}`}
-            </span>
+            </p>
           </div>
-          <div className="track" role="group" aria-label="Chart range">
-            {RANGES.map(([r, label]) => <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{label}</button>)}
-          </div>
+          <Seg className={a.range} label="Chart range" value={range} onChange={setRange} options={RANGES} />
           {points ? <PriceChart points={points} at={at} onAt={setAt} label={`${t}c price ${SINCE[range]}: ${change === null ? "" : pct(change)}`} />
-            : failed ? <div className="chart chart-empty t-body-sm muted">Price history is unavailable right now.</div> : <div className="chart chart-loading" aria-label="Loading the price chart"><Skeleton h={180} /></div>}
-          <dl className="facts-grid">
+            : failed ? <div className={a.chartEmpty}>Price history is unavailable right now.</div> : <div className={a.chartWait} role="img" aria-label="Loading the price chart" />}
+          <dl className={a.facts}>
             <div><dt>Tokens</dt><dd>{p.units.toFixed(5)} {t}c</dd></div>
-            <div><dt>Paid</dt><dd>{p.paid ? usd(p.paid) : "-"}</dd></div>
             <div><dt>Now</dt><dd>{p.now ? usd(p.now) : "-"}</dd></div>
-            <div><dt>Change</dt><dd>{p.paid && p.now ? pct(p.now / p.paid - 1) : "-"}</dd></div>
-            {market?.ref ? <div><dt>Chainlink price</dt><dd>{usd(market.ref)}</dd></div> : null}
+            {p.paid && p.bought && p.bought < p.units ? ( // some tokens came from elsewhere: only Nest's own buys have a known cost
+              <div><dt><Hint label={`The ${p.bought.toFixed(5)} ${t}c Nest bought: what it paid, and what they are worth now. Tokens from elsewhere have no known cost.`}>Nest’s buys</Hint></dt><dd>{usd(p.paid)} → {worth ? usd(worth) : "-"}</dd></div>
+            ) : <div><dt>Paid</dt><dd>{p.paid ? usd(p.paid) : "-"}</dd></div>}
+            <div><dt>Change</dt><dd className={worth ? (worth >= p.paid! ? a.up : a.down) : undefined}>{worth ? pct(worth / p.paid! - 1) : "-"}</dd></div>
+            {market?.ref ? <div><dt><Hint label="Each buy and sale is held to the Chainlink price.">Chainlink price</Hint></dt><dd>{usd(market.ref)}</dd></div> : null}
           </dl>
-          {sell && <SellBox key={t} ticker={t} sell={sell} onDone={onClose} />}
-          {stock && <a className="link" href={`${BASESCAN}/token/${stock.token}`} target="_blank" rel="noreferrer">View {t}c on Basescan<ArrowSquareOut className="icon" size={14} aria-hidden /></a>}
+          {stock && <a className={d.sheetLink} href={`${BASESCAN}/token/${stock.token}`} target="_blank" rel="noreferrer">View {t}c on Basescan<ArrowSquareOut size={14} aria-hidden /></a>}
         </>
       )}
-    </Sheet>
+    </LiveSheet>
   );
 }
 
@@ -105,15 +111,14 @@ function SellBox({ ticker, sell, onDone }: { ticker: string; sell: Sell; onDone:
     } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
   };
   return (
-    <section className="sell-box" aria-labelledby="sell-title">
-      <h3 className="t-label" id="sell-title">Sell for USDC</h3>
-      <p className="t-meta">At least $0.50 a sale. Nest pays the network fee.</p>
-      <div className="track" role="group" aria-label="How much to sell">
-        {([[25, "25%"], [50, "Half"], [100, "All"]] as const).map(([n, label]) => <button key={n} aria-pressed={share === n} onClick={() => setShare(n)} disabled={busy}>{label}</button>)}
+    <section className={a.sell} aria-labelledby="sell-title">
+      <header><h3 id="sell-title">Sell for USDC</h3><small className={a.note}>At least $0.50 a sale. Nest pays the network fee.</small></header>
+      <div className={`${sh.seg} ${a.range}`} role="group" aria-label="How much to sell">
+        {([[25, "25%"], [50, "Half"], [100, "All"]] as const).map(([n, label]) => <button key={n} type="button" aria-pressed={share === n} onClick={() => setShare(n)} disabled={busy}>{label}</button>)}
       </div>
-      {share && (typeof quote === "string" ? <p className="t-body-sm sell-error" role="alert">{quote}</p>
-        : <p className="t-body-sm" aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
-      {q && <button className="btn btn-secondary" onClick={go} disabled={busy}>{busy ? <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />Selling…</> : `Sell ${share === 100 ? "all" : `${share}%`} for USDC`}</button>}
+      {share && (typeof quote === "string" ? <p className={a.error} role="alert">{quote}</p>
+        : <p className={a.said} aria-live="polite">{q ? <>About <b>{usd(q.quoted)}</b> for {q.units.toFixed(5)} {ticker}c. If the pool pays under {usd(q.min)}, the sale is undone.{q.stale ? " Markets are closed, so the Chainlink price may be old." : ""}</> : "Pricing on Base…"}</p>)}
+      {share && typeof quote !== "string" && <button type="button" className={`${pill.main} ${a.main} ${a.wide}`} onClick={go} disabled={!q || busy}>{busy ? "Selling…" : `Sell ${share === 100 ? "all" : `${share}%`} for USDC`}</button>}
     </section>
   );
 }
@@ -133,17 +138,17 @@ function PriceChart({ points, at, onAt, label }: { points: [number, number][]; a
     onAt(Math.round(Math.min(Math.max((clientX - r.left) / r.width, 0), 1) * (points.length - 1)));
   };
   return (
-    <div className="chart" onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => onAt(null)}>
+    <div className={a.chart} onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => onAt(null)}>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={label}>
-        <line x1={0} x2={W} y1={base} y2={base} stroke="var(--border-vis)" strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
-        <path d={d} fill="none" stroke={up ? "var(--success)" : "var(--error)"} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        <line x1={0} x2={W} y1={base} y2={base} stroke="var(--line2)" strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        <path d={d} fill="none" stroke={up ? "var(--inv)" : "var(--loss)"} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       </svg>
-      <span className="chart-hi t-meta" aria-hidden>{money(hi)}</span>
-      <span className="chart-lo t-meta" aria-hidden>{money(lo)}</span>
+      <span className={a.chartHi} aria-hidden>{money(hi)}</span>
+      <span className={a.chartLo} aria-hidden>{money(lo)}</span>
       {at !== null && (
         <>
-          <span className="chart-rule" style={{ left: `${(x(at) / W) * 100}%` }} aria-hidden />
-          <span className="chart-mark" style={{ left: `${(x(at) / W) * 100}%`, top: `${(y(points[at][1]) / H) * 100}%` }} aria-hidden />
+          <span className={a.chartRule} style={{ left: `${(x(at) / W) * 100}%` }} aria-hidden />
+          <span className={a.chartMark} style={{ left: `${(x(at) / W) * 100}%`, top: `${(y(points[at][1]) / H) * 100}%` }} aria-hidden />
         </>
       )}
     </div>

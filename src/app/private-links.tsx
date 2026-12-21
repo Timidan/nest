@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowSquareOut, DownloadSimple, LinkSimple, CircleNotch } from "@phosphor-icons/react";
+import { useContext, useEffect, useState } from "react";
+import { ArrowSquareOut, Check, DownloadSimple, LinkSimple } from "@phosphor-icons/react";
 import { createPublicClient, http, toHex, type Hex } from "viem";
 import { base } from "viem/chains";
-import { copy, Notice, Sheet, Skeleton, toast, Usdc } from "./ui";
+import { copy, toast } from "./ui";
+import { Logo } from "./design/directions/shared";
+import { LiveNotice, LiveSheet, pill } from "./design/directions/parts";
+import { Theme } from "./design/directions/d4";
+import d from "./design/directions/d4.module.css";
+import a from "./app-parts.module.css";
 import { BASESCAN, POOL } from "@/lib/chain";
 import { boxAddress, boxHashOf, newSalt, nullifierOf, poolAbi, seal } from "@/lib/privatepay";
 
@@ -22,6 +27,11 @@ function recoveryFile(account: string, l: Link) {
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([body], { type: "application/json" })), download: `nest-private-link-${l.label.replace(/[^a-z0-9]+/gi, "-").toLowerCase() || "client"}.json` });
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+/** A USDC amount: the logo, then the number. No "$": it is USDC, not a dollar price. `value` is in whole USDC. */
+function Usdc({ value, size = 16 }: { value: number; size?: number }) {
+  return <span className={a.amount}><Logo t="USDC" size={size} />{value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}<span className={a.hidden}> USDC</span></span>;
 }
 
 type Note = { i: number; a: number };
@@ -92,71 +102,77 @@ export function PrivateLinks({ account, live }: { account: Hex; live: boolean })
     }
   };
 
+  const step = !checking ? 0 : !saved ? 1 : 2; // where the user is in saving the recovery file
+  const theme = useContext(Theme); // the sheets here open over the Pay link sheet: edged as the layer on top
+  const save = () => { recoveryFile(account, fresh!); setChecking(true); };
   return (
-    <div className="stack">
-      {!live && <Notice tone="warning" title="Private payouts are paused. Payments wait at each link." />}
-      <form className="stack-s" onSubmit={(e) => { e.preventDefault(); make(); }}>
-        <label className="field">
-          <span className="t-label">Client</span>
+    <div className={a.private}>
+      {!live && <LiveNotice tone="warning" title="Private payouts are paused. Payments wait at each link." />}
+      <form className={a.form} onSubmit={(e) => { e.preventDefault(); make(); }}>
+        <label className={a.field}>
+          <span>Client</span>
           <input value={label} onChange={(e) => setLabel(e.target.value.slice(0, 40))} placeholder="Their name or company" autoComplete="off" />
         </label>
-        <label className="check">
+        <label className={a.choice}>
           <input type="checkbox" checked={prompt} onChange={(e) => setPrompt(e.target.checked)} />
-          <span>Pay out the same day
-            <span className="check-note">Easier for a client to match payouts to you. By default, up to 7 days.</span>
-          </span>
+          <span className={a.choiceCard}>Pay out the same day<small>Easier for a client to match payouts to you. By default, up to 7 days.</small></span>
+          <span className={a.choiceCheck} aria-hidden><Check size={14} weight="bold" /></span>
         </label>
-        <div><button className="btn btn-secondary btn-s" type="submit" disabled={!live || !label.trim() || busy} data-loading={busy}>
-          {busy ? <CircleNotch className="icon spin" size={16} weight="bold" aria-hidden /> : <LinkSimple className="icon" size={16} weight="bold" aria-hidden />}Make a link
-        </button></div>
+        <button type="submit" className={`${pill.main} ${a.main} ${a.wide}`} disabled={!live || !label.trim() || busy}>
+          {busy ? "Making the link…" : <><LinkSimple size={18} weight="bold" aria-hidden />Make a link</>}
+        </button>
       </form>
       {links.length > 0 && (
-        <ul className="links">
-          {links.map((l) => (
-            <li key={l.box} className="row">
-              <button className="grow row-btn" onClick={() => setDetail(l)} aria-label={`${l.label}: payments and payouts`}>
-                <span>{l.label}</span>
-                <span className="muted t-body-sm">{status[l.box]?.received ? <><Usdc value={status[l.box].received / 1e6} size={14} /> received{status[l.box].waiting >= 10_000 && <>, <Usdc value={status[l.box].waiting / 1e6} size={14} /> waiting</>}</> : ready(l) ? "Ready" : "Setting up"}</span>
-              </button>
-              <span className="row">
-                <button className="link-btn" onClick={() => recoveryFile(account, l)}>Recovery file</button>
-                <button className="btn btn-secondary btn-s" disabled={!ready(l)} onClick={() => { if (l.saved) copy(url(l), "Pay link"); else { setSaved(false); setChecking(false); setFresh(l); } }}>Copy link</button>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <section className={a.links} aria-labelledby="private-links">
+          <h3 id="private-links">Your links</h3>
+          <ul>
+            {links.map((l) => (
+              <li key={l.box}>
+                <button type="button" className={a.linkBtn} onClick={() => setDetail(l)} aria-label={`${l.label}: payments and payouts`}>
+                  <b>{l.label}</b>
+                  <span>{status[l.box]?.received ? <><Usdc value={status[l.box].received / 1e6} size={14} /> received{status[l.box].waiting >= 10_000 && <>, <Usdc value={status[l.box].waiting / 1e6} size={14} /> waiting</>}</>
+                    : ready(l) ? <span className={a.state} data-on>Ready</span> : <span className={a.state} data-wait>Setting up</span>}</span>
+                </button>
+                <button type="button" className={`${pill.quiet} ${a.quiet} ${a.iconBtn}`} onClick={() => recoveryFile(account, l)} aria-label={`Recovery file for ${l.label}`} title="Recovery file"><DownloadSimple size={18} aria-hidden /></button>
+                <button type="button" className={`${pill.quiet} ${a.quiet} ${a.small}`} disabled={!ready(l)} onClick={() => { if (l.saved) copy(url(l), "Pay link"); else { setSaved(false); setChecking(false); setFresh(l); } }}>Copy link</button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      <LinkSheet link={detail} status={detail ? status[detail.box] : undefined} onClose={() => setDetail(null)}
-        actions={detail && <>
-          <button className="btn btn-secondary" disabled={!ready(detail)} onClick={() => { if (detail.saved) copy(url(detail), "Pay link"); else { setDetail(null); setSaved(false); setChecking(false); setFresh(detail); } }}><LinkSimple className="icon" size={18} weight="bold" aria-hidden />Copy link</button>
-          <button className="link-btn" onClick={() => recoveryFile(account, detail)}>Recovery file</button>
-        </>} />
-      <Sheet open={!!fresh} onOpenChange={(o) => { if (!o) setFresh(null); }} title="Save the recovery file first">
-        <div className="stack-s">
-          <p className="t-body-sm">You need it to get this link&apos;s money if Nest is offline.</p>
-          <ol className="howto">
-            <li data-done={checking || undefined}>Save the recovery file.</li>
-            <li data-done={saved || undefined}>Choose it again, so Nest can confirm it saved whole on this device.</li>
-            <li>Copy the link and send it to your client.</li>
-          </ol>
-          <div className="row">
-            <button className="btn btn-primary" onClick={() => { recoveryFile(account, fresh!); setChecking(true); }}>
-              <DownloadSimple className="icon" size={18} weight="bold" aria-hidden />Save recovery file
-            </button>
-            {checking && !saved && (
-              <label className="btn btn-secondary">
-                Check the saved file
-                <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => confirm(fresh!, e.target.files?.[0])} />
-              </label>
-            )}
-            <button className="btn btn-secondary" disabled={!saved || !fresh || !ready(fresh)} onClick={() => { copy(url(fresh!), "Pay link"); setFresh(null); }}>
-              {saved && fresh && !ready(fresh)
-                ? <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />Setting up the link</>
-                : <><LinkSimple className="icon" size={18} weight="bold" aria-hidden />Copy link for {fresh?.label}</>}
-            </button>
+      <Theme.Provider value={`${theme} ${a.nested}`}>
+        <LinkSheet link={detail} status={detail ? status[detail.box] : undefined} onClose={() => setDetail(null)}
+          actions={detail && <div className={a.foot}>
+            <button type="button" className={`${pill.quiet} ${a.quiet}`} onClick={() => recoveryFile(account, detail)}><DownloadSimple size={18} aria-hidden />Recovery file</button>
+            <button type="button" className={`${pill.main} ${a.main}`} disabled={!ready(detail)} onClick={() => { if (detail.saved) copy(url(detail), "Pay link"); else { setDetail(null); setSaved(false); setChecking(false); setFresh(detail); } }}><LinkSimple size={18} weight="bold" aria-hidden />Copy link</button>
+          </div>} />
+        <LiveSheet open={!!fresh} onClose={() => setFresh(null)} title="Save the recovery file first" foot={fresh && (
+          // One blue button: the next thing to do. Saving the file again stays at hand once it was saved once.
+          <div className={a.foot}>
+            {step > 0 && <button type="button" className={`${pill.quiet} ${a.quiet}`} onClick={save}><DownloadSimple size={18} aria-hidden />Save recovery file</button>}
+            {step === 0 ? <button type="button" className={`${pill.main} ${a.main}`} onClick={save}><DownloadSimple size={18} weight="bold" aria-hidden />Save recovery file</button>
+              : step === 1 ? (
+                <label className={`${pill.main} ${a.main} ${a.file}`}>
+                  Check the saved file
+                  <input type="file" accept="application/json,.json" className={a.hidden} onChange={(e) => confirm(fresh, e.target.files?.[0])} />
+                </label>
+              ) : (
+                <button type="button" className={`${pill.main} ${a.main}`} disabled={!ready(fresh)} onClick={() => { copy(url(fresh), "Pay link"); setFresh(null); }}>
+                  {!ready(fresh) ? "Setting up the link" : <><LinkSimple size={18} weight="bold" aria-hidden />Copy link for {fresh.label}</>}
+                </button>
+              )}
           </div>
-        </div>
-      </Sheet>
+        )}>
+          <p className={a.lede}>You need it to get this link&apos;s money if Nest is offline.</p>
+          <ol className={`${d.steps} ${a.steps}`}>
+            {["Save the recovery file.", "Choose it again, so Nest can confirm it saved whole on this device.", "Copy the link and send it to your client."].map((text, i) => (
+              <li key={i} data-done={i < step || undefined} data-doing={i === step || undefined}>
+                <span className={d.tick}><Check size={12} weight="bold" aria-hidden /></span><span>{text}</span><b />
+              </li>
+            ))}
+          </ol>
+        </LiveSheet>
+      </Theme.Provider>
     </div>
   );
 }
@@ -183,32 +199,31 @@ function LinkSheet({ link, status, onClose, actions }: { link: Link | null; stat
   }, [box, notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const inNotes = notes.reduce((s, n) => s + n.a, 0);
   return (
-    <Sheet open={!!link} onOpenChange={(o) => !o && onClose()} title={link?.label ?? ""}>
+    <LiveSheet open={!!link} onClose={onClose} title={link?.label ?? ""} foot={link ? actions : undefined}>
       {link && (
         <>
-          <div className="stock-head">
-            <span className="t-stat-hero"><Usdc value={(status?.received ?? 0) / 1e6} size={36} /></span>
-            <span className="t-body-sm muted">received through this link</span>
+          <div className={a.received}>
+            <p><Usdc value={(status?.received ?? 0) / 1e6} size={36} /></p>
+            <p>received through this link</p>
           </div>
-          <dl className="facts-grid">
-            <div><dt>Paid out to you</dt><dd>{paid === null ? <Skeleton w={64} h={16} /> : <Usdc value={paid / 1e6} />}</dd></div>
-            <div><dt>In the pool, to be paid out</dt><dd>{paid === null ? <Skeleton w={64} h={16} /> : <Usdc value={(inNotes - paid) / 1e6} />}</dd></div>
+          <dl className={a.facts}>
+            <div><dt>Paid out to you</dt><dd>{paid === null ? <span className={a.dash} /> : <Usdc value={paid / 1e6} />}</dd></div>
+            <div><dt>In the pool, to be paid out</dt><dd>{paid === null ? <span className={a.dash} /> : <Usdc value={(inNotes - paid) / 1e6} />}</dd></div>
             <div><dt>Waiting at the link</dt><dd><Usdc value={(status?.waiting ?? 0) / 1e6} /></dd></div>
           </dl>
-          {payments === null ? <div className="stack-s"><Skeleton h={36} /><Skeleton h={36} /></div> : payments.length === 0 ? <p className="t-body-sm muted">No payments yet.</p> : (
-            <ul className="link-pays">
+          {payments === null ? <><span className={a.block} /><span className={a.block} /></> : payments.length === 0 ? <p className={a.muted}>No payments yet.</p> : (
+            <ul className={a.pays}>
               {payments.map((p) => (
                 <li key={p.tx}>
                   <span>{new Date(p.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-                  <span className="t-data"><Usdc value={p.amount / 1e6} /></span>
-                  <a className="link" href={`${BASESCAN}/tx/${p.tx}`} target="_blank" rel="noreferrer">Basescan<ArrowSquareOut className="icon" size={14} aria-hidden /></a>
+                  <b><Usdc value={p.amount / 1e6} /></b>
+                  <a href={`${BASESCAN}/tx/${p.tx}`} target="_blank" rel="noreferrer">Basescan<ArrowSquareOut size={14} aria-hidden /></a>
                 </li>
               ))}
             </ul>
           )}
-          <div className="row">{actions}</div>
         </>
       )}
-    </Sheet>
+    </LiveSheet>
   );
 }

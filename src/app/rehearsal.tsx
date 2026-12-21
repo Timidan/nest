@@ -1,13 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { Fingerprint, Play } from "@phosphor-icons/react";
-import { Notice, Sheet, Steps, Tip, TokenIcon, type Step } from "./ui";
+import { useContext, useState } from "react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { Check, Fingerprint, Play } from "@phosphor-icons/react";
+import { type Step } from "./ui";
+import { Logo } from "./design/directions/shared";
+import { LiveNotice, LiveSheet, pill } from "./design/directions/parts";
+import { Theme } from "./design/directions/d4";
 import type { Rehearsal as Result } from "@/lib/rehearse";
 import { STOCKS } from "@/lib/stocks";
+import d from "./design/directions/d4.module.css";
+import sh from "./design/directions/shared.module.css";
+import a from "./app-parts.module.css";
 
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD" });
-const nameOf = (t: string) => STOCKS.find((s) => s.ticker === t)?.name ?? t;
+const nameOf = (t: string) => (STOCKS.find((s) => s.ticker === t)?.name ?? t).replace(/,? (Inc\.?|Corporation|PBC|Corp\.?)$/i, "");
 
 /**
  * Runs one payment through the rule on Base's live state and shows what it buys: Nest's contract, the real pools and
@@ -21,6 +28,7 @@ export function Rehearsal({ rule, amount, account, spent, unavailable, onSignIn 
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Result | null>(null); // null while it runs
   const [error, setError] = useState("");
+  const theme = useContext(Theme); // it opens over the rule sheet: edged as the layer on top
 
   const run = async () => {
     setOpen(true);
@@ -46,43 +54,54 @@ export function Rehearsal({ rule, amount, account, spent, unavailable, onSignIn 
           {
             label: "Would buy on Aerodrome", state: "done",
             detail: (
-              <ul className="legs">
+              <span className={a.legs}>
                 {result.legs.map((l) => {
                   const off = l.ref ? (l.price - l.ref) / l.ref : null;
                   return (
-                    <li key={l.ticker}>
-                      <Tip label={nameOf(l.ticker)}><span tabIndex={0} aria-label={nameOf(l.ticker)}><TokenIcon ticker={l.ticker} size={22} /></span></Tip>
-                      <span className="t-data">{l.tokens.toFixed(5)} tokens for {usd(l.usdcIn)}</span>
-                      <span className="t-meta">{usd(l.price)} each{off !== null && <>, Chainlink says {usd(l.ref!)} ({off >= 0 ? "+" : "−"}{Math.abs(off * 100).toFixed(2)}%)</>}</span>
-                    </li>
+                    <span key={l.ticker} className={a.leg}>
+                      <Logo t={l.ticker} size={22} />
+                      <b>{nameOf(l.ticker)}: {l.tokens.toFixed(5)} tokens for {usd(l.usdcIn)}</b>
+                      <small>{usd(l.price)} each{off !== null && <>, Chainlink says {usd(l.ref!)} ({off >= 0 ? "+" : "−"}{Math.abs(off * 100).toFixed(2)}%)</>}</small>
+                    </span>
                   );
                 })}
-              </ul>
+              </span>
             ),
           },
           { label: "Stock would land in your wallet", state: "done" }];
 
   return (
     <>
-      <Tip label="Simulated at live prices. Nothing is sent.">
-        <button className="btn btn-secondary btn-s" onClick={run} disabled={!rule.picked.length}>
-          <Play className="icon" size={14} weight="fill" aria-hidden />Try it on Base
-        </button>
-      </Tip>
-      <Sheet open={open} onOpenChange={setOpen} title={account ? "Your next payment, rehearsed" : "A payment, rehearsed"}>
-        <p className="t-body-sm">Nothing is sent.</p>
-        <div aria-live="polite"><Steps steps={steps} /></div>
-        <div className="sheet-foot">
-          {error && <Notice tone="warning" title={error} action={<button className="link-btn" onClick={run}>Retry</button>} />}
-          {result && !("skipped" in result) && (
-            <p className="t-body-sm">
-              Base block {result.block.toLocaleString("en-US")}. Nest pays the network fee.
-            </p>
-          )}
-          {result && unavailable && <p className="t-body-sm">{unavailable}</p>}
-          {onSignIn && result && <button className="btn btn-primary" onClick={() => { setOpen(false); onSignIn(); }}><Fingerprint className="icon" size={18} weight="bold" aria-hidden />{unavailable ? "Sign in and set your rule" : "Sign in to make it real"}</button>}
-        </div>
-      </Sheet>
+      <Tooltip.Root>
+        <Tooltip.Trigger render={<button type="button" className={`${pill.quiet} ${a.quiet} ${a.try}`} onClick={run} disabled={!rule.picked.length} />}>
+          <Play size={14} weight="fill" aria-hidden />Try it on Base
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner sideOffset={8} className={sh.pos}>
+            <Tooltip.Popup className={sh.tip}>Simulated at live prices. Nothing is sent.</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+      <Theme.Provider value={`${theme} ${a.nested}`}>
+        <LiveSheet open={open} onClose={() => setOpen(false)} title={account ? "Your next payment, rehearsed" : "A payment, rehearsed"}
+          foot={onSignIn && result ? (
+            <button type="button" className={`${pill.main} ${a.main}`} onClick={() => { setOpen(false); onSignIn(); }}><Fingerprint size={18} weight="bold" aria-hidden />{unavailable ? "Sign in and set your rule" : "Sign in to make it real"}</button>
+          ) : undefined}>
+          <p className={a.lede}>Nothing is sent.</p>
+          <ol className={`${d.steps} ${a.steps}`} aria-live="polite">
+            {steps.map((st) => (
+              <li key={st.label} data-done={st.state === "done" || undefined} data-doing={st.state === "doing" || undefined}>
+                <span className={d.tick}><Check size={12} weight="bold" aria-hidden /></span>
+                <span>{st.label}{st.detail && (typeof st.detail === "string" ? <small>{st.detail}</small> : st.detail)}</span>
+                <b className={a.stepWord} data-wait={st.state === "doing" || undefined}>{st.state === "doing" ? "Running" : st.state === "skipped" ? "Skipped" : ""}</b>
+              </li>
+            ))}
+          </ol>
+          {error && <LiveNotice tone="warning" title={error} action={<button type="button" className={a.textBtn} onClick={run}>Retry</button>} />}
+          {result && !("skipped" in result) && <p className={a.note}>Base block {result.block.toLocaleString("en-US")}. Nest pays the network fee.</p>}
+          {result && unavailable && <p className={a.lede}>{unavailable}</p>}
+        </LiveSheet>
+      </Theme.Provider>
     </>
   );
 }

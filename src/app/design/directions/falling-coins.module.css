@@ -1,0 +1,4 @@
+/* Stock coins that drop onto the headline. The layer sits inside the h1, behind its words and behind the cards that follow. */
+.layer { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.coin { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; }
+.coin img { box-shadow: 0 0 0 1px var(--line2); }

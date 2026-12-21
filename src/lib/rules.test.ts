@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planInvestment } from "./rules.ts";
+import { averageCost, planInvestment } from "./rules.ts";
 
 const rule = { keepBps: 8000, stocks: ["NVDA", "ANT"], weeklyCap: 20_000_000 };
 
@@ -25,4 +25,14 @@ test("sends new money to the stocks furthest below their target weight", () => {
   const plan = planInvestment(100_000_000, weighted, 0, 0, { NVDA: 30_000_000 }); // $20 to invest, $30 of NVDA held
   assert.deepEqual(plan.legs, [{ ticker: "ANT", usdcIn: 12_500_000 }, { ticker: "NVDA", usdcIn: 7_500_000 }]); // ends at $37.50 / $12.50
   assert.equal(plan.kept + plan.legs.reduce((s, l) => s + l.usdcIn, 0), 100_000_000);
+});
+
+test("a sale takes out its share of the cost at the average price, and a rebalance's buy adds what it spent", () => {
+  const book = averageCost([
+    { at: 3, ticker: "ANT", usd: 0, units: -2 }, // sold half of ANT: half its cost goes
+    { at: 1, ticker: "ANT", usd: 4, units: 2 },
+    { at: 2, ticker: "ANT", usd: 6, units: 2 }, // 4 units for $10
+    { at: 3, ticker: "NVDA", usd: 5, units: 1 }, // what that sale bought
+  ]);
+  assert.deepEqual(book, { ANT: { usd: 5, units: 2 }, NVDA: { usd: 5, units: 1 } });
 });

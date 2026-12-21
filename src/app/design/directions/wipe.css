@@ -1,0 +1,9 @@
+/* The dark-mode wipe: the new theme opens as a circle from the button that was pressed. Only while html has data-wipe,
+   so no other page's transitions are touched. Browsers without view transitions simply switch. */
+html[data-wipe]::view-transition-old(root),
+html[data-wipe]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html[data-wipe]::view-transition-new(root) { animation: nest-wipe 560ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes nest-wipe {
+  from { clip-path: circle(0 at var(--wipe-x, 50%) var(--wipe-y, 0)); }
+  to { clip-path: circle(150vmax at var(--wipe-x, 50%) var(--wipe-y, 0)); }
+}

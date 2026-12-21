@@ -147,7 +147,8 @@ CREATE TABLE telegram_chats (account TEXT PRIMARY KEY, chat_id TEXT NOT NULL, li
 CREATE TABLE telegram_sent (key TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
 `,
   `
--- Gift boxes: a fixed, shuffled set of USDC amounts made before the first claim (src/lib/gift.ts boxes), handed out in
+-- Gift boxes from the December 2026 sign-up gift giveaway, which has ended; kept as a record. A fixed, shuffled set of
+-- USDC amounts made before the first claim, handed out in
 -- order, one per claim. codes: one-time claim codes the team hands out. accounts: who has claimed, kept apart from the
 -- boxes so a private gift's link (to_address is then a pay box) is not stored next to its wallet.
 CREATE TABLE gift_boxes (n INTEGER PRIMARY KEY, amount INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'sealed', to_address TEXT, private INTEGER NOT NULL DEFAULT 0,
@@ -156,6 +157,7 @@ CREATE TABLE gift_codes (code TEXT PRIMARY KEY, created_at INTEGER NOT NULL, use
 CREATE TABLE gift_accounts (account TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);
 `,
   `
+-- From the December 2026 sign-up gift giveaway, which has ended; kept as a record.
 -- Gifts without codes: one per Telegram chat (a phone number stands behind each), and a few a day per connection,
 -- kept as a salted hash of the address, never the address itself.
 CREATE TABLE gift_chats (chat_id TEXT PRIMARY KEY, claimed_at INTEGER NOT NULL);

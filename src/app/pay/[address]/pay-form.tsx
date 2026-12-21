@@ -2,11 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { Check, CheckCircle, CircleNotch, Copy } from "@phosphor-icons/react";
-import { copy, Notice, TipProvider, Toaster, TokenIcon, toast, Usdc, walletError } from "../../ui";
+import { copy, TipProvider, Toaster, toast, walletError } from "../../ui";
 import { builderSuffix } from "@/lib/chain";
+import { LiveNotice, pill } from "../../design/directions/parts";
+import { Logo } from "../../design/directions/shared";
+import d from "../../design/directions/d4.module.css";
+import f from "./pay.module.css";
 
 type Sdk = typeof import("@base-org/account/browser");
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
+const usdc = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** A payment request: the address as a QR code and in full, which any wallet or exchange can pay on Base. A Base
  * Account can also pay it in one step, with Nest's builder code on the transaction. `qr` is drawn on the server. */
@@ -66,54 +71,51 @@ export function PayForm({ to, amount: asked, qr }: { to: string; amount?: string
 
   return (
     <TipProvider>
-      <section className="panel pay-card" aria-labelledby="pay-title">
-        <div className="panel-head">
-          <h1 className="t-title with-token" id="pay-title"><TokenIcon ticker="USDC" size={20} />Pay in USDC on Base</h1>
-          {asked && AMOUNT.test(asked) && <span className="t-stat">{asked} USDC</span>}
-        </div>
+      <section className={`${d.card} ${f.card}`} aria-labelledby="pay-title">
+        <h1 className={f.title} id="pay-title"><Logo t="USDC" size={22} />Pay in USDC on Base</h1>
+        {asked && AMOUNT.test(asked) && <p className={f.figure}>{asked} <small>USDC</small></p>}
         {received > 0 && state !== "paid" && (
-          <p className="state-line" role="status"><CheckCircle className="icon" size={18} weight="fill" aria-hidden />
-            Received <Usdc value={received / 1e6} size={16} />{received < want ? ` of ${asked}` : ""}
+          <p className={f.state} role="status"><CheckCircle size={18} weight="fill" aria-hidden />
+            Received {usdc(received / 1e6)} USDC{received < want ? ` of ${asked}` : ""}
           </p>
         )}
-        <svg className="pay-qr" viewBox={`-2 -2 ${qr.size + 4} ${qr.size + 4}`} shapeRendering="crispEdges" role="img" aria-label="QR code of the address">
-          <path d={qr.path} fill="currentColor" />
+        <svg className={f.qr} viewBox={`-4 -4 ${qr.size + 8} ${qr.size + 8}`} shapeRendering="crispEdges" role="img" aria-label="QR code of the address">
+          <rect x={-4} y={-4} width={qr.size + 8} height={qr.size + 8} fill="white" />
+          <path d={qr.path} fill="black" />
         </svg>
-        <div className="pay-address">
-          <code>{to}</code>
-          <button className="btn btn-secondary" onClick={async () => { await copy(to, "Address"); setCopied(true); setTimeout(() => setCopied(false), 1400); }}>
-            {copied ? <Check className="icon" size={18} weight="bold" aria-hidden /> : <Copy className="icon" size={18} weight="bold" aria-hidden />}Copy address
-          </button>
-        </div>
-        <Notice tone="warning" title="Send only USDC on Base. Other networks and tokens do not arrive." />
+        <p className={f.address}>{to}</p>
+        <button type="button" className={`${pill.quiet} ${f.copy}`} onClick={async () => { await copy(to, "Address"); setCopied(true); setTimeout(() => setCopied(false), 1400); }}>
+          {copied ? <Check size={18} weight="bold" aria-hidden /> : <Copy size={18} aria-hidden />}Copy address
+        </button>
+        <LiveNotice tone="warning" title="Send only USDC on Base. Other networks and tokens do not arrive." />
         {!withBase && state === "idle" ? (
-          <button className="btn btn-primary" onClick={() => setWithBase(true)}><TokenIcon ticker="BASE" size={16} />Pay with a Base Account</button>
+          <button type="button" className={`${d.pill} ${d.cta} ${f.pay}`} onClick={() => setWithBase(true)}><span className={f.base} aria-hidden />Pay with a Base Account</button>
         ) : state === "paid" ? (
-          <p className="state-line" role="status"><CheckCircle className="icon" size={18} weight="fill" aria-hidden />Paid {amount} USDC</p>
+          <p className={`${f.state} ${f.done}`} role="status"><CheckCircle size={24} weight="fill" aria-hidden />Paid {amount} USDC</p>
         ) : state === "sent" ? (
-          <div className="stack-s" role="status">
-            <p className="t-body-sm">Sent {amount} USDC, not confirmed yet</p>
-            <div><button className="btn btn-secondary btn-s" onClick={() => check(paymentId)}>Check again</button></div>
+          <div className={f.sent} role="status">
+            <p>Sent {amount} USDC, not confirmed yet</p>
+            <button type="button" className={pill.quiet} onClick={() => check(paymentId)}>Check again</button>
           </div>
         ) : (
           <>
-            <label className="field">
-              <span className="t-label">Amount</span>
-              <span className="pay-amount">
-                <TokenIcon ticker="USDC" size={22} />
+            <label className={f.field}>
+              <span>Amount</span>
+              <span className={f.amount}>
+                <Logo t="USDC" size={24} />
                 <input
                   inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount} aria-invalid={amount !== "" && !valid}
                   onChange={(e) => setAmount(e.target.value.replace(",", ".").trim())} disabled={state !== "idle"}
                 />
-                <span className="muted">USDC</span>
+                <small>USDC</small>
               </span>
-              {amount !== "" && !valid && <span className="error">Enter at least 0.01 USDC, up to two decimals.</span>}
+              {amount !== "" && !valid && <span className={f.error}>Enter at least 0.01 USDC, up to two decimals.</span>}
             </label>
-            <div className="track" role="group" aria-label="Amount">
-              {["10", "25", "50", "100"].map((v) => <button key={v} aria-pressed={amount === v} onClick={() => setAmount(v)} disabled={state !== "idle"}>${v}</button>)}
+            <div className={f.presets} role="group" aria-label="Amount">
+              {["10", "25", "50", "100"].map((v) => <button type="button" key={v} aria-pressed={amount === v} onClick={() => setAmount(v)} disabled={state !== "idle"}>${v}</button>)}
             </div>
-            <button className="btn btn-primary" onClick={pay} disabled={!sdk || !valid || state !== "idle"} data-loading={state !== "idle"}>
-              {state === "idle" ? <><TokenIcon ticker="BASE" size={16} />Pay with Base</> : <><CircleNotch className="icon spin" size={18} weight="bold" aria-hidden />{state === "paying" ? "Waiting for your wallet…" : "Confirming on Base…"}</>}
+            <button type="button" className={`${d.pill} ${d.cta} ${f.pay}`} onClick={pay} disabled={!sdk || !valid || state !== "idle"} data-loading={state !== "idle"}>
+              {state === "idle" ? <><span className={f.base} aria-hidden />Pay with Base</> : <><CircleNotch className={f.spin} size={20} weight="bold" aria-hidden />{state === "paying" ? "Waiting for your wallet…" : "Confirming on Base…"}</>}
             </button>
           </>
         )}

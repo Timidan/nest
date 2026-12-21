@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { BASE_D, REED_D, RIM_D } from "./mark-animation";
+import { INVESTED, KEPT, LOCKUP_BOX, LOCKUP_W, WORD } from "./mark";
 
 // The card a Nest link shows when it is posted on X, Telegram or anywhere else. Built once, at build time.
 export const alt = "Nest: your pay lands in your own wallet and invests itself";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const PAPER = "#fcf9f2", INK = "#1f1b14", MUTED = "#6b6350", OLIVE = "#5b6b2e", LINE = "#b8ae99";
+const PAPER = "#f9fafd", INK = "#080e1b", MUTED = "#525b6c", BLUE = "#0000ff", GREEN = "#04a668", LINE = "#cfd4de";
 const SHOWN = ["USDC", "NVDA", "ANT", "AAPL", "TSLA", "MSFT", "GOOGL", "SPCX"];
 
 export default async function Image() {
@@ -17,16 +17,13 @@ export default async function Image() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: PAPER, color: INK, padding: "64px 72px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-            <svg width="76" height="76" viewBox="0 0 100 100">
-              <path d={BASE_D} fill={INK} />
-              <path d={REED_D} fill={OLIVE} stroke={PAPER} strokeWidth="6" />
-              <path d={RIM_D} fill={INK} stroke={PAPER} strokeWidth="3" />
-            </svg>
-            <div style={{ fontSize: 52, fontWeight: 700 }}>Nest</div>
-          </div>
+          <svg width={(76 * LOCKUP_W) / 84} height="76" viewBox={LOCKUP_BOX}>
+            <path d={KEPT} fill={BLUE} />
+            <path d={INVESTED} fill={GREEN} />
+            {WORD.map((d, i) => <path key={i} d={d} fill={INK} />)}
+          </svg>
           <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 26, color: MUTED }}>
-            <div style={{ width: 22, height: 22, background: "#0000ff" }} />
+            <div style={{ width: 22, height: 22, background: BLUE }} />
             on Base
           </div>
         </div>

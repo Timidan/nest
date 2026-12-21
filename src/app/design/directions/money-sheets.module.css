@@ -1,0 +1,492 @@
+/* The existing balance buttons need another 2px of height,
+   and the phone layout needs 8px between targets. */
+.pills.pills {
+  gap: 8px;
+  container-type: inline-size;
+}
+
+.pills.pills button {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+@container (max-width: 365px) {
+  .pills.pills button {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 14px;
+    gap: 5px;
+  }
+}
+
+@container (max-width: 306px) {
+  .pills button svg {
+    display: none;
+  }
+}
+
+/* The rule sheet supplies the shell, safe-area padding,
+   scrolling middle, fixed footer and reduced-motion entrance. */
+.sheet.sheet {
+  max-height: 680px;
+}
+
+.scroll {
+  overflow-x: hidden;
+}
+
+.sheet :focus-visible {
+  outline-color: var(--ink);
+}
+
+/* One track, one sliding selection. */
+.sheet .seg {
+  --seg-r: 20px;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px;
+}
+
+.sheet .seg button {
+  min-height: 48px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+@supports selector(:has(*)) {
+  .sheet .seg button[aria-pressed="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  .seg::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 4px auto 4px 4px;
+    width: calc(50% - 8px);
+    background: var(--seg-on);
+    border-radius: 16px;
+    box-shadow: var(--pill-shadow);
+  }
+
+  .seg:has(button:last-child[aria-pressed="true"])::before {
+    transform: translateX(calc(100% + 8px));
+  }
+}
+
+.actions,
+.presets,
+.line,
+.wallet,
+.review div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.actions > button {
+  flex: 0 0 auto;
+  padding: 0 16px;
+  gap: 8px;
+  min-height: 54px;
+  border-radius: 27px;
+  background: var(--seg-track);
+}
+
+.sheet .actions .primary {
+  flex: 1;
+  margin: 0;
+}
+
+.sheet .actions .primary:disabled:has(svg) {
+  color: var(--surface);
+}
+
+/* Copy and Share are not money steps: each hugs its label. */
+.sheet .bar .actions {
+  justify-content: center;
+}
+
+.sheet .bar .actions > button {
+  flex: none;
+  width: auto;
+  padding: 0 24px;
+}
+
+/* A long recipient name may take two lines.
+   The first toast moves up by the actual height of the second. */
+.sheet .stack {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet .stack.stack > * {
+  color: var(--surface);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.bar {
+  display: grid;
+  gap: 8px;
+}
+
+.bar p:empty {
+  display: none;
+}
+
+/* Money entry */
+.pad {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.amount {
+  display: block;
+  text-align: center;
+  font-size: clamp(38px, 11vw, 54px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  line-height: 1.3;
+}
+
+.amount[data-long="true"] {
+  font-size: clamp(28px, 8vw, 42px);
+}
+
+.presets {
+  justify-content: center;
+  color: var(--ink2);
+}
+
+.presets button {
+  padding-inline: 16px;
+  background: var(--seg-track);
+  color: var(--ink);
+  border-radius: 24px;
+}
+
+.presets [data-over="true"],
+.error {
+  color: var(--loss);
+}
+
+.keys,
+.recent {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.keys button {
+  min-height: clamp(48px, 7dvh, 62px);
+  border-radius: 18px;
+  background: var(--hover);
+  font-size: 24px;
+  font-weight: 550;
+}
+
+/* Receiving */
+.deposit {
+  display: grid;
+  gap: 16px;
+  text-align: center;
+  margin-top: 24px;
+}
+
+.deposit p {
+  color: var(--ink2);
+  text-wrap: balance;
+}
+
+.qr {
+  justify-self: center;
+  width: min(216px, 100%);
+}
+
+.qr svg {
+  width: 100%;
+  display: block;
+  shape-rendering: crispEdges;
+}
+
+/* Sending */
+.step {
+  min-width: 0;
+}
+
+.sheet .step:focus {
+  outline: none;
+}
+
+.steps {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  font-size: 14px;
+  color: var(--ink3);
+}
+
+.steps [aria-current] {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.step .fields,
+.step .review {
+  margin-top: 20px;
+}
+
+.review div {
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+}
+
+.review dt {
+  color: var(--ink2);
+  flex: none;
+}
+
+.review dd {
+  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.review div:first-child dd {
+  font-size: 22px;
+}
+
+.fields,
+.fields label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.fields h3 {
+  margin-top: 10px;
+}
+
+.bar textarea {
+  resize: none;
+  overflow-wrap: anywhere;
+}
+
+.fields input,
+.bar textarea {
+  width: 100%;
+  min-width: 48px;
+  min-height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  padding: 10px 12px;
+  font: inherit;
+  color: inherit;
+  font-size: 16px;
+}
+
+.fields .pay {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.pay.pay input {
+  font-size: 20px;
+  border: 0;
+  padding: 0;
+  min-width: 3ch;
+}
+
+.recent {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.recent button {
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 4px;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.recent button[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--hover);
+}
+
+.recent span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #0b4a8f;
+  background: #dcecff;
+}
+
+.recent button:last-child span {
+  color: #8a4300;
+  background: #ffe9d1;
+}
+
+/* Pay links */
+.wallet {
+  flex-direction: column;
+  gap: 0;
+  color: var(--ink2);
+}
+
+/* The address keeps to one line: 42 monospace characters across the row. */
+.wallet {
+  container-type: inline-size;
+}
+
+.wallet code {
+  min-height: 3em;
+  font-size: min(14px, 100cqi / 25.5);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* One shutter per middle digit: the digit drops out below as its mask comes
+   down from above. Both are in the page from the first frame. */
+.cell {
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.cell > span {
+  display: inline-block;
+}
+
+.cell > :last-child {
+  position: absolute;
+  inset: 0;
+  user-select: none;
+}
+
+.cell > :last-child,
+[data-hidden] > .cell > :first-child {
+  opacity: 0;
+  transform: translateY(-100%);
+}
+
+[data-hidden] > .cell > :first-child {
+  transform: translateY(100%);
+  user-select: none;
+}
+
+[data-hidden] > .cell > :last-child {
+  opacity: 1;
+  transform: none;
+}
+
+.links {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.links li {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.links button {
+  gap: 6px;
+  color: var(--loss);
+  font-size: 14px;
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .seg::before,
+  .keys button,
+  .presets button {
+    transition: transform 180ms cubic-bezier(.2,.8,.2,1);
+  }
+
+  /* Opening runs right to left, back towards Public. */
+  .cell > span {
+    transition:
+      transform 180ms cubic-bezier(.2,.8,.2,1),
+      opacity 120ms linear;
+    transition-delay: calc((var(--n) - var(--i)) * 8ms);
+  }
+
+  /* Closing runs left to right, towards Private. */
+  [data-hidden] > .cell > span {
+    transition-delay: calc(var(--i) * 8ms);
+  }
+
+  .keys button:active,
+  .presets button:active {
+    transform: scale(.96);
+  }
+}
+
+/* a real account can send more than dollars: which asset, above the amount */
+.asset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.asset select {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--seg-track);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+}
+
+/* the app's own private-links manager, set under the Public / Private choice */
+.slot {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  text-align: left;
+}
+
+/* The body under the choice: the leaving side is lifted out of the flow
+   while the arriving side takes its place. */
+.swap {
+  position: relative;
+}
+
+.fields + .swap > .open {
+  margin-top: 12px;
+}

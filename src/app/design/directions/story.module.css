@@ -1,0 +1,101 @@
+/* Nest's landing told as one payment (design page). Colours, type and the cards are the approved landing's (d4). */
+.top { display: contents; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* No z-index here: the seam's mark must sit under both the first row and the steps. */
+.below { position: relative; display: grid; }
+.part { position: relative; z-index: 1; width: 100%; max-width: 1228px; margin: 0 auto; padding: 96px 24px 0; display: grid; gap: 28px; align-content: start; scroll-margin-top: calc(var(--bar-h, 0px) + 8px); }
+.h2 { font-size: clamp(30px, 3.2vw, 44px); line-height: 1.06; font-weight: 750; letter-spacing: -0.04em; text-wrap: balance; max-width: 20ch; }
+.head { display: grid; gap: 12px; align-content: start; justify-items: start; }
+.sub { font-size: 16px; color: var(--ink2); }
+.cardTitle { margin: 0; font-size: 15.5px; font-weight: 650; }
+.quiet { font-size: 13px; color: var(--ink3); }
+.partner { display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; }
+.out { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); text-underline-offset: 3px; position: relative; }
+.out::after { content: ""; position: absolute; inset: -12px -6px; } /* a 44px touch around a small link */
+
+/* Under the try card's controls. */
+.limit { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; font-size: 14px; font-weight: 600; }
+.track { display: inline-flex; gap: 2px; padding: 3px; border-radius: 15px; background: var(--seg-track); }
+.track button { position: relative; appearance: none; border: 0; min-width: 62px; height: 38px; padding: 0 12px; border-radius: 12px; background: none; color: var(--ink2); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.track button::after { content: ""; position: absolute; inset: -3px 0; }
+.track button[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: var(--pill-shadow); }
+.said { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.said:empty { display: none; }
+.preview { justify-self: start; appearance: none; border: 0; height: 44px; padding: 0 16px; border-radius: 22px; display: inline-flex; align-items: center; gap: 8px; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.preview:active { transform: scale(0.97); }
+.payRows > div:first-child { margin-top: 14px; }
+.payRows dt { white-space: nowrap; }
+.payRows dd { text-align: right; text-wrap: balance; }
+.payRows .bound dd { font-weight: 650; color: var(--pending); }
+
+.list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+.list li > span { display: grid; min-width: 0; }
+.list small { font-size: 13px; font-weight: 500; color: var(--ink3); font-variant-numeric: tabular-nums; }
+.list b { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* 3. What you sign, and what the contract refuses. */
+.terms div { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 46px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.terms dt { color: var(--ink2); }
+.terms dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 12px; font-weight: 650; text-align: right; }
+.terms dd span { display: inline-flex; align-items: center; gap: 6px; }
+.signed, .refuse { display: flex; flex-direction: column; }
+.signed .sign { margin-top: auto; padding-top: 18px; font-size: 15.5px; font-weight: 650; }
+.refuse li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); }
+.refuse li > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.refuse b { font-weight: 650; }
+.refuse small { font-size: 13.5px; color: var(--ink2); }
+.well { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--seg-track); color: var(--ink); }
+.refused { font-size: 13.5px; font-weight: 650; color: var(--loss); }
+
+/* 4. One real payment, as a receipt. */
+.receipt { display: grid; }
+.receipt .real { display: flex; align-items: center; gap: 8px; padding-bottom: 14px; font-size: 14px; font-weight: 600; }
+.lines li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.lines time { font-size: 13.5px; color: var(--ink3); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.lines li > span { display: grid; gap: 4px; }
+.lines b { font-weight: 650; }
+.lines small { font-size: 14px; line-height: 1.5; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.receipt .took { padding-top: 14px; border-top: 1px solid var(--line); font-weight: 650; }
+
+/* 5. Indexes as allocation cards. */
+.indexes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: stretch; }
+.index { display: flex; flex-direction: column; gap: 14px; }
+.index h3 { margin: 0; font-size: 26px; font-weight: 750; letter-spacing: -0.03em; }
+.follow { margin-top: auto; align-self: flex-start; }
+
+/* 6. The close, with the mark behind it as at the top of the page. */
+.close { position: relative; overflow: hidden; display: grid; justify-items: center; gap: 28px; margin-top: 96px; padding: 120px 24px 140px; text-align: center; }
+.close > :not(svg) { position: relative; z-index: 1; }
+.close h2 { max-width: 17ch; font-size: clamp(36px, 4.6vw, 64px); line-height: 1.02; font-weight: 750; letter-spacing: -0.045em; text-wrap: balance; }
+.closeMark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-mask-image: linear-gradient(to top, #000 40%, transparent); mask-image: linear-gradient(to top, #000 40%, transparent); }
+:is(.closeMark, .seamMark) path:first-child { fill: var(--art-kept); }
+:is(.closeMark, .seamMark) path:last-child { fill: var(--art-inv); }
+.seam { display: none; }
+
+@media (min-width: 1152px) {
+  .sided { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; align-items: stretch; }
+  .sided > .head { padding-top: 6px; }
+  .receipt { grid-column: 2 / -1; }
+}
+@media (min-width: 721px) and (max-width: 1151px) {
+  .sided { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: stretch; }
+  .sided > .head, .receipt { grid-column: 1 / -1; }
+}
+/* Phones: their own layout. Each step is a compact block with the account in that state; nothing pins or captures the scroll. */
+@media (max-width: 720px) {
+  .part { padding: 64px 14px 0; gap: 20px; }
+  .indexes { grid-template-columns: minmax(0, 1fr); }
+  .indexes { gap: 12px; }
+  .lines li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .close { margin-top: 72px; padding: 96px 14px 112px; }
+  .seam { display: block; position: relative; height: 0; }
+  .seamMark { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%); pointer-events: none; }
+}
+/* The mark's invested corner grows a little as it crosses the screen, where the browser has scroll timelines. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+    .seamMark { view-timeline-name: --seam; }
+    .seamMark path:last-child { transform-box: fill-box; transform-origin: 100% 0%; animation: corner linear both; animation-timeline: --seam; animation-range: entry 10% cover 50%; }
+  }
+}
+@keyframes corner { from { transform: scale(0.84); } }
