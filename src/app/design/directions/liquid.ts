@@ -36,7 +36,7 @@ out vec4 frag;
 
 const float H = 15., C = 61., T = 32.105, B = 28.895, ROUND = 6.6, TIE = 7.;
 const vec3 BLUE = vec3(0., 0., 1.), GREEN = vec3(.016, .65, .41);
-const vec2 CAST = vec2(.34, .30); // how far a shadow slides for each unit of height: the light is high, on the left
+const vec2 GLOW = vec2(.75, .66); // the way light goes across: it comes from high on the left
 int near_; // the bodies this pixel's ray can meet, one bit each
 
 float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
@@ -159,22 +159,6 @@ vec3 paint(vec3 p, inout vec3 n, vec3 v) {
   for (int i = 0; i < uBeadN; i++) { float w = exp(-max(length(p - uBead[i].xyz) - uBead[i].w, 0.) * 1.3); col += blues(p.xy) * w; sum += w; }
   return col / sum;
 }
-/** The shadow a body throws on a level surface at height z, and the light it lets through. */
-vec4 thrown(vec2 f, float z) {
-  float shade = 0.; vec3 tint = vec3(0.); float all = 1e-4;
-  float c0 = uMain.z + mix(7.5, 29., uMainD.x); vec2 off0 = f - CAST * c0 - uMain.xy - 42.;
-  if (z < 1. && uMainD.w > 0. && dot(off0, off0) < 6400.) { float c = c0, d = dMain(vec3(f - CAST * c, c)), soft = 3. + c * .2, a = (1. - smoothstep(-soft, soft, d)) * mix(.50, 0., sqrt(clamp(c / 240., 0., 1.))); shade = a; tint += vec3(.02, .05, .62) * a; all += a;
-    if (uAway > 0. && uBroke < 1.) { float k = uOff.z + 7.5, e = dCorner(vec3(f - CAST * k, k)), s = 3. + k * .2, b = (1. - smoothstep(-s, s, e)) * .42 * (1. - uBroke); shade = 1. - (1. - shade) * (1. - b); tint += vec3(.01, .34, .26) * b; all += b; } }
-  float held = 0.; // the shade of the drop last measured: those run together with it throw the same
-  if (uBroke > 0.) for (int i = 0; i < uN; i++) {
-    float c = uA[i].z + mix(7.5, uC[i].w, uC[i].y); if (c < z + 4.) continue; vec2 g = f - CAST * (c - z); if (length(g - uA[i].xy) > uE[i].z + 24.) continue;
-    if ((uSame & (1 << i)) == 0) { float d = dDrop(i, vec3(g, c)), soft = 2.6 + (c - z) * .2; held = (1. - smoothstep(-soft, soft, d)) * mix(.50, .16, clamp((c - z) / 60., 0., 1.)) * uBroke; }
-    float a = held;
-    shade = 1. - (1. - shade) * (1. - a); tint += uHue[i].rgb * .42 * a; all += a;
-  }
-  return vec4(tint / all, shade);
-}
-
 /** Notes a body this ray can meet, and widens the stretch to search by where it is inside that body's bounds. */
 void meet(vec3 f, vec3 v, vec3 at, float r, float low, float top, int bit, inout float t0, inout float t1) {
   vec3 o = f - at; float m = dot(o, v), k = m * m - dot(o, o) + r * r; if (k <= 0.) return; k = sqrt(k);
@@ -198,30 +182,23 @@ void main() {
     cover = hit ? 1. : clamp(1. - best / pix, 0., 1.); // a ray that only grazes an edge covers part of its pixel
     p = f + v * at;
   }
-  // the shadow is looked up once: on the surface where that hides the floor, on the floor everywhere else
-  bool solid = cover >= 1.; vec4 dim = thrown(solid ? p.xy : f.xy, solid ? p.z : 0.), under = solid ? vec4(0.) : dim; under.a *= mix(1., 1.25, uDark); vec4 outc = vec4(under.rgb * under.a * mix(1., .35, uDark), under.a);
-  {
-    if (cover > 0.) {
-      // the surface's slope, from how the distance changes each way. Written out, not looped: a phone's driver was seen
-      // running such a loop only once, which lit the whole surface from one side
-      vec2 h = vec2(.28, 0.);
-      vec3 n = normalize((pill ? vec3(dGrip(p + h.xyy), dGrip(p + h.yxy), dGrip(p + h.yyx)) : vec3(map(p + h.xyy), map(p + h.yxy), map(p + h.yyx))) - best);
-      vec3 c = pill ? vec3(1.) : paint(p, n, v), r = reflect(-v, n), l = normalize(vec3(-.62, -.42, .9));
-      if (pill) { vec3 g = inGrip(p); c = mix(vec3(.93, .94, .97), vec3(1.), n.z); c = mix(c, vec3(.03, .055, .105), smoothstep(2.05, 2.25, length(g.xy))); }
-      else {
-        float lit = dot(n, l), thin = max(0., 1. - abs(dot(n, v)));
-        c *= mix(.58, 1.06, smoothstep(-.55, .85, lit)) * mix(.80, 1., smoothstep(0., 7., p.z)); // the side away from the light, and close to the floor
-        float through = pow(clamp(dot(normalize(n.xy + 1e-4), normalize(CAST)), 0., 1.), 1.6) * (1. - smoothstep(.0, .75, n.z)) * smoothstep(0., 9., p.z); // light that went in on the left comes out on the right
-        c += (c * 1.1 + .05) * through * .55;
-        vec4 above = solid ? dim : vec4(0.); c = mix(c, c * .32 + above.rgb * .12, above.a * step(.5, n.z)); // what flies over it shades it
-        float sheen = panel(r, normalize(vec3(-.30, -.95, .60)), vec3(1., 0., 0.), vec2(.75, .24)) * .85 + panel(r, normalize(vec3(-.98, .22, .30)), vec3(0., 0., 1.), vec2(.26, .55)) * .62 + panel(r, normalize(vec3(.80, .50, .55)), vec3(0., 0., 1.), vec2(.12, .34)) * .4;
-        c = mix(c, vec3(1.), sheen * mix(.80, .62, uDark));
-        c = mix(c, mix(vec3(.93, .96, 1.), vec3(.34, .42, .62), uDark), pow(thin, 4.) * .55);
-      }
-      outc = vec4(c * cover, cover) + outc * (1. - cover);
-    }
+  if (cover <= 0.) { frag = vec4(0.); return; }
+  // the surface's slope, from how the distance changes each way. Written out, not looped: a phone's driver was seen
+  // running such a loop only once, which lit the whole surface from one side
+  vec2 h = vec2(.28, 0.);
+  vec3 n = normalize((pill ? vec3(dGrip(p + h.xyy), dGrip(p + h.yxy), dGrip(p + h.yyx)) : vec3(map(p + h.xyy), map(p + h.yxy), map(p + h.yyx))) - best);
+  vec3 c = pill ? vec3(1.) : paint(p, n, v), r = reflect(-v, n), l = normalize(vec3(-.62, -.42, .9));
+  if (pill) { vec3 g = inGrip(p); c = mix(vec3(.93, .94, .97), vec3(1.), n.z); c = mix(c, vec3(.03, .055, .105), smoothstep(2.05, 2.25, length(g.xy))); }
+  else {
+    float lit = dot(n, l), thin = max(0., 1. - abs(dot(n, v)));
+    c *= mix(.58, 1.06, smoothstep(-.55, .85, lit)) * mix(.80, 1., smoothstep(0., 7., p.z)); // the side away from the light, and close to the floor
+    float through = pow(clamp(dot(normalize(n.xy + 1e-4), GLOW), 0., 1.), 1.6) * (1. - smoothstep(.0, .75, n.z)) * smoothstep(0., 9., p.z); // light that went in on the left comes out on the right
+    c += (c * 1.1 + .05) * through * .55;
+    float sheen = panel(r, normalize(vec3(-.30, -.95, .60)), vec3(1., 0., 0.), vec2(.75, .24)) * .85 + panel(r, normalize(vec3(-.98, .22, .30)), vec3(0., 0., 1.), vec2(.26, .55)) * .62 + panel(r, normalize(vec3(.80, .50, .55)), vec3(0., 0., 1.), vec2(.12, .34)) * .4;
+    c = mix(c, vec3(1.), sheen * mix(.80, .62, uDark));
+    c = mix(c, mix(vec3(.93, .96, 1.), vec3(.34, .42, .62), uDark), pow(thin, 4.) * .55);
   }
-  frag = outc;
+  frag = vec4(c * cover, cover);
 }`;
 
 /** How a body moves on its springs: it stretches along its fall, squashes where it stops, and its top trails its foot. */
@@ -242,54 +219,61 @@ function follow(j: Jelly, b: Body, dt: number) {
   return hit;
 }
 
-/** Some screens cannot carry this: the graphics are drawn in software, the context is taken away, or even half the pixels
- * come too slowly. Then every scene on the page is told, and is a solid for the rest of the visit. */
+/** Some screens cannot carry this: the driver refuses it, or even half the pixels come too slowly. Then every scene on the
+ * page is told, and is a solid for the rest of the visit. */
 export const SOLID = "nest:solid";
-export const gaveUp = () => { try { return sessionStorage.getItem(SOLID) === "1"; } catch { return false; } };
-const giveUp = () => { try { sessionStorage.setItem(SOLID, "1"); } catch { /* private window: it is asked again next time */ } dispatchEvent(new Event(SOLID)); };
+let over = false; // for where nothing can be stored
+const gaveUp = () => { try { return over || sessionStorage.getItem(SOLID) === "1"; } catch { return over; } };
+const giveUp = () => { over = true; try { sessionStorage.setItem(SOLID, "1"); } catch { /* it is asked again on the next page */ } dispatchEvent(new Event(SOLID)); };
 
-/** Settles when the first liquid on the page is ready. Whatever else needs the graphics driver waits for it: two programs compiling at once freeze a phone. */
-let flows = () => {};
-export const flowing = new Promise<void>((done) => { flows = done; });
+/** Programs are prepared one after another, whoever asks: two at once freeze a phone. `start` hands one to the driver and
+ * gives back a question, which is asked until the answer is yes. */
+let turn = Promise.resolve();
+export const inTurn = (start: () => () => boolean) => (turn = turn.then(() => new Promise<void>((done) => { const ended = start(), ask = () => { if (ended()) done(); else setTimeout(ask, 30); }; ask(); })).catch(console.error));
 
 export function createLiquid(canvas: HTMLCanvasElement) {
   if (gaveUp()) return null;
   const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const build = (type: number, code: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, code); gl.compileShader(s); return s; };
-  // Compiling starts once the canvas has its size: changing that waits for the graphics process, and so for the compiling.
-  const prog = gl.createProgram()!; let fragS: WebGLShader | null = null, late = false;
-  const begin = () => { const vert = build(gl.VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }");
-    fragS = build(gl.FRAGMENT_SHADER, FRAG); gl.attachShader(prog, vert); gl.attachShader(prog, fragS); gl.linkProgram(prog); };
-  // It compiles away from the page: nothing here asks the driver a question until it says it is done, since asking would
-  // freeze the page while it works. Until then the scenes draw their solid.
-  const aside = gl.getExtension("KHR_parallel_shader_compile"); let up = false, asked = 0;
-  const ready = () => {
-    if (up || gone || !fragS) return up;
-    if (aside ? !gl.getProgramParameter(prog, aside.COMPLETION_STATUS_KHR) : asked++ < 30) return false;
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error("liquid:", gl.getShaderInfoLog(fragS) || gl.getProgramInfoLog(prog)); gone = true; giveUp(); return false; }
-    gl.useProgram(prog); gl.uniform1i(u("uFace"), 0); gl.uniform1i(u("uLogos"), 1); up = true; flows(); if (late) size(); onLoad();
-    return true;
-  };
-  let gone = false; const lost = () => { if (!gone) giveUp(); }; canvas.addEventListener("webglcontextlost", lost);
-  gl.bindVertexArray(gl.createVertexArray());
+  const build = (type: number, code: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(prog, s); return s; };
+  const sheet = (w: number, h: number, kept = false) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d", { willReadFrequently: kept })!; }; // kept: out of the graphics' memory, so it outlives them
+  let prog: WebGLProgram, face = sheet(1, 1), textures: { c: CanvasRenderingContext2D; t: WebGLTexture }[] = [], begun = false, up = false, gone = false, losses = 0; const logos = sheet(CELL * 4, CELL * 3, true);
   const places = new Map<string, WebGLUniformLocation | null>(), u = (n: string) => { if (!places.has(n)) places.set(n, gl.getUniformLocation(prog, n)); return places.get(n)!; };
-  const sheet = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c.getContext("2d")!; };
-  const face = sheet(1, 1), logos = sheet(CELL * 4, CELL * 3);
-  const textures = [face, logos].map((c, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE); return { c, t }; });
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   const send = (i: number) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textures[i].c.canvas); gl.generateMipmap(gl.TEXTURE_2D); };
-  send(0); send(1);
   let onLoad = () => {}, shown = "", quality = 1, wide = 0, high = 0, slow = 0, then = 0;
-  LOGOS.forEach((t, i) => { const pic = new Image(); pic.src = `/tokens/${t}.png`; pic.onload = () => { if (gone) return; logos.drawImage(pic, (i % 4) * CELL, Math.floor(i / 4) * CELL, CELL, CELL); send(1); shown = ""; onLoad(); }; });
   const bodies = new Map<string, Jelly>(), rings: { x: number; y: number; at: number; amp: number }[] = [];
-  const size = () => { const px = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(2e6 / Math.max(1, wide * high))) * quality; canvas.width = Math.max(1, Math.round(wide * px)); canvas.height = Math.max(1, Math.round(high * px)); };
+  const size = () => { const px = Math.min(devicePixelRatio || 1, 1.6, Math.sqrt(2e6 / Math.max(1, wide * high))) * quality, w = Math.max(1, Math.round(wide * px)), h = Math.max(1, Math.round(high * px)); if (canvas.width !== w) canvas.width = w; if (canvas.height !== h) canvas.height = h; };
+  /** Hands the graphics driver all it needs. It compiles away from the page: nothing asks it a question until it says it is
+   * done, not even the canvas for a new size, since asking would freeze the page while it works. Until then, and whenever
+   * the graphics are taken away, the scenes draw their solid. */
+  const start = () => {
+    if (gone || up || gl.isContextLost()) return () => true;
+    size(); places.clear(); bodies.clear(); shown = ""; face = sheet(1, 1);
+    gl.bindVertexArray(gl.createVertexArray()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    textures = [face, logos].map((c, i) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE); return { c, t }; });
+    send(0); send(1);
+    const aside = gl.getExtension("KHR_parallel_shader_compile"); let asked = 0; prog = gl.createProgram();
+    build(gl.VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }"); const frag = build(gl.FRAGMENT_SHADER, FRAG); gl.linkProgram(prog);
+    return () => {
+      if (gone || gl.isContextLost()) return true;
+      if (aside ? !gl.getProgramParameter(prog, aside.COMPLETION_STATUS_KHR) : asked++ < 15) return false;
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.useProgram(prog); gl.uniform1i(u("uFace"), 0); gl.uniform1i(u("uLogos"), 1); up = true; size(); onLoad(); }
+      else if (!gl.isContextLost()) { console.error("liquid:", gl.getShaderInfoLog(frag) || gl.getProgramInfoLog(prog)); gone = true; giveUp(); }
+      return true;
+    };
+  };
+  // A phone short of memory takes the graphics away, from any page and at any time, and gives them back to whoever asks.
+  const lost = (e: Event) => { e.preventDefault(); up = false; onLoad(); }, back = () => { begun = ++losses > 3; onLoad(); }; // the fourth time it is left a solid
+  canvas.addEventListener("webglcontextlost", lost); canvas.addEventListener("webglcontextrestored", back);
+  LOGOS.forEach((t, i) => { const pic = new Image(); pic.src = `/tokens/${t}.png`; pic.onload = () => { if (gone) return; logos.drawImage(pic, (i % 4) * CELL, Math.floor(i / 4) * CELL, CELL, CELL); if (textures.length) { send(1); shown = ""; } onLoad(); }; });
   const flat = new Float32Array(MOST * 4), four = (name: string, rows: number[][]) => { flat.fill(0); rows.forEach((r, i) => flat.set(r, i * 4)); gl.uniform4fv(u(name), flat.subarray(0, Math.max(4, rows.length * 4))); };
 
   return {
-    ready,
+    ready: () => up,
+    /** Prepares it, unless that has been done. A scene that is off the screen when the graphics come back asks once it is on it. */
+    begin() { if (!begun && wide && high) { begun = true; void inTurn(start); } },
     heard(f: () => void) { onLoad = f; },
-    fit(w: number, h: number) { if (w === wide && h === high) return; wide = w; high = h; if (fragS && !up) { late = true; return; } size(); if (!fragS && w && h) begin(); },
+    fit(w: number, h: number) { wide = w; high = h; if (up) size(); else this.begin(); },
     /** A ring on the surface, spreading from a point of it. */
     ring(x: number, y: number, amp: number, time: number) { rings.push({ x, y, at: time, amp }); if (rings.length > RINGS) rings.shift(); },
     frame(p: Pour, dt: number, full = true) {
@@ -323,16 +307,15 @@ export function createLiquid(canvas: HTMLCanvasElement) {
       const sharp = canvas.width / Math.max(1, wide), [cos, sin, flatly, rise] = p.view, { k, x: cx, y: cy } = p.cam; let from = 0;
       for (const part of p.parts ?? [{ count: drops.length, left: 0, right: wide }]) {
         const mine = drops.slice(from, from + part.count), n = mine.length; from += part.count;
-        // only where there is something to draw: around each body, and around the shadow it throws
+        // only where there is something to draw
         let x0 = wide, x1 = 0, y0 = high, y1 = 0;
         const around = (x: number, y: number, z: number, rx: number, ry: number, tall: number) => { const sx = cx + (x * cos + y * sin) * k, sy = cy + ((y * cos - x * sin) * flatly - z * rise) * k; x0 = Math.min(x0, sx - rx * k); x1 = Math.max(x1, sx + rx * k); y0 = Math.min(y0, sy - (ry + tall * rise) * k); y1 = Math.max(y1, sy + ry * k); };
         if (p.main) {
-          const wideS = (42 / Math.sqrt(Math.min(1, m.s))) * (cos + sin), loose = 7 + Math.hypot(m.lx, m.ly) + m.amp * 3 + (p.broke < 1 && p.away > 0 ? 9 : 0), x = main.x + 42, y = main.y + 42, c = main.z + 7.5 + 21.5 * main.air, soft = 3 + c * 0.2;
+          const wideS = (42 / Math.sqrt(Math.min(1, m.s))) * (cos + sin), loose = 7 + Math.hypot(m.lx, m.ly) + m.amp * 3 + (p.broke < 1 && p.away > 0 ? 9 : 0), x = main.x + 42, y = main.y + 42;
           around(x, y, main.z, wideS + loose, wideS * flatly + loose, 20 * m.s + (p.broke < 1 ? p.off[2] : 0));
           if (main.air > 0) around(x, y, main.z + 29.3 * m.s, 33 * Math.max(m.s, 1.2), 33 * Math.max(m.s, 1.2), 0);
-          if (c < 240) around(x + c * 0.34, y + c * 0.3, 0, wideS + soft + 3, wideS * flatly + soft + 3, 0);
         }
-        for (const { d, j } of mine) { const c = d.z + 9 + 6 * d.ball, soft = 3 + c * 0.2, reach = d.bound + Math.hypot(j.lx, j.ly); around(d.x, d.y, d.z, reach, reach, 22); around(d.x + c * 0.34, d.y + c * 0.3, 0, d.bound + soft - 6, d.bound + soft - 6, 0); }
+        for (const { d, j } of mine) { const reach = d.bound + Math.hypot(j.lx, j.ly); around(d.x, d.y, d.z, reach, reach, 22); }
         for (const [x, y, z, r] of p.beads) around(x, y, z, r + 3, r + 3, 0);
         x0 = Math.max(part.left, x0); x1 = Math.min(part.right, x1); y0 = Math.max(0, y0); y1 = Math.min(high, y1);
         if (x1 <= x0 || y1 <= y0) continue;
@@ -351,7 +334,7 @@ export function createLiquid(canvas: HTMLCanvasElement) {
     lively: (time: number) => rings.some((r) => time - r.at < 1.6) || [...bodies.values()].some((j) => Math.abs(j.sv) > 0.05 || Math.abs(j.lvx) + Math.abs(j.lvy) > 0.3 || j.amp > 0.03),
     quality: () => quality,
     /** Ends it, and leaves its canvas empty: a solid may be drawn underneath from here on. */
-    stop() { gone = true; gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); canvas.removeEventListener("webglcontextlost", lost); textures.forEach(({ t }) => gl.deleteTexture(t)); gl.deleteProgram(prog); },
+    stop() { gone = true; gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", back); textures.forEach(({ t }) => gl.deleteTexture(t)); gl.deleteProgram(prog ?? null); },
   };
 }
 export type Liquid = NonNullable<ReturnType<typeof createLiquid>>;

@@ -7,6 +7,11 @@ const VIEW: [number, number, number, number] = [COS, SIN, FLAT, RISE];
 const part = (t: string) => rgb(HUES[t] ?? "#04a668").map((c) => c / 255) as [number, number, number];
 const NONE: [number, number] = [0, 0];
 type Room = { t: number; r: number; b: number; l: number };
+/** A drop where there is no liquid for it: a tile of its stock, on the way it would take. */
+function tile(p: ReturnType<typeof painter>, d: Drop, seed: number, most = Infinity) {
+  const x = Math.min(d.x, most - d.side / 2), shape = move(BLOCK, x - d.side / 2, d.y - d.side / 2, d.side / S), [r, g, b] = d.hue.map((c) => c * 255);
+  p.solid(shape, d.z, DEEP, [r, g, b, seed]); if (d.logo) p.logo(d.logo, x, d.y, d.z + DEEP, d.reach);
+}
 
 /** What someone might try, where the liquid for it comes from (one of the stocks held, or the balance itself), what it
  * would be if it got through, and what the floor says out there. */
@@ -32,8 +37,6 @@ export function createGuard(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
     const ink = p.ink(), T = tries, stocks = now.stocks.slice(0, 3);
     p.clear();
     const cut = cutBlock(slideFor(Math.max(0.0012, share)));
-    p.flat(BLOCK, css(ink["art-kept"])); if (share > 0.002) p.flat(cut.corner, css(ink["art-inv"]));
-    stocks.forEach((_, i) => p.flat(move(BLOCK, ...home(i), SIDE / S), css(ink["seg-track"])));
     // outside: the place it wants, drawn only as an outline because nothing ever arrives there
     ctx.save(); ctx.globalAlpha = shown; p.trace(move(BLOCK, ...OUT, 44 / S), 0); ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5; ctx.strokeStyle = css(ink.ink2); ctx.stroke(); ctx.restore();
     if (T) {
@@ -56,8 +59,6 @@ export function createGuard(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
       ctx.restore();
     }
     const kept = Math.round(now.pay * (1 - share) * 100) / 100, face = figure(p, money(Math.abs(share - (now.on ? now.share : 0)) < 0.002 ? kept : Math.round(kept)), share > 0.002 ? cut.corner : []);
-    if (!liquid?.ready()) { p.shade(cut.kept, 0); p.solid(cut.kept, 0, DEEP, ink.hero); face.solid(DEEP); stocks.forEach((s, i) => { const tile = move(BLOCK, ...home(i), SIDE / S); p.shade(tile, 0); p.solid(tile, 0, DEEP, rgb(HUES[s.t] ?? "#04a668")); p.logo(s.t, home(i)[0] + SIDE / 2, home(i)[1] + SIDE / 2, DEEP, SIDE * 0.28); }); return; }
-
     const drops: Drop[] = stocks.map((s, i) => { const h = home(i); return { key: s.t, x: h[0] + SIDE / 2, y: h[1] + SIDE / 2, z: 0, side: SIDE, from: NONE, band: [-1e3, 1e3], logoAt: NONE, reach: SIDE * 0.28, bound: SIDE * 0.72 + 12, tile: 1, ball: 0, merge: 0, hue: part(s.t), logo: s.t }; });
     let wall: [number, number, number, number] = [1, 0, WALL, 0];
     if (T && at < BACK) {
@@ -71,6 +72,7 @@ export function createGuard(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
       if (own) Object.assign(own, leap); else if (out > 0.02 && back < 0.98) drops.push({ ...leap, side: T.size * Math.min(1, out * 4, (1 - back) * 3 + 0.05) });
       wall = [1, 0, WALL, 1];
     }
+    if (!liquid?.ready()) { p.solid(cut.kept, 0, DEEP, ink.hero, ink.hero, 0, [S / 2, S / 2]); face.solid(DEEP); drops.forEach((d, i) => tile(p, d.key === "leap" ? { ...d, hue: part(T!.as) } : d, i + 1, WALL)); return; } // one colour from the start: every other one would be a dye to work out
     poured = {
       cam, view: VIEW, time: turn.time(), dark: ink.bg[0] < 60, still, main: { key: "main", x: 0, y: 0, z: 0, air: 0 }, slide: slideFor(Math.max(0.0012, share)),
       ends: [0, 1], run: 1, away: share > 0.002 ? 1 : 0, broke: 1, off: [0, 0, 0], drops, beads: [], grip: [0, 0, 0, 0], wall, face: { key: face.key, alpha: 1, draw: face.draw },
@@ -106,7 +108,7 @@ export function createMixes(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
     const { bits, bands } = shatter(BLOCK, m.members.map((x) => x.share)), n = m.members.length, per = n <= 4 ? 2 : 3, side = n <= 4 ? Math.min(46, S / Math.sqrt(n)) : 33, gap = n <= 4 ? 15 : 9, rows = Math.ceil(n / per), deep = side + 28;
     const tiles = m.members.map((_, i): Pt => { const row = Math.floor(i / per), here = Math.min(per, n - row * per); return [S / 2 - (here * side + (here - 1) * gap) / 2 + (i % per) * (side + gap), S / 2 - (rows * deep - 11) / 2 + row * deep]; });
     const mids = bits.map(middle);
-    return { ...m, x: 0, y: 0, open: 0, bands, mids, wides: bits.map((b, i) => Math.max(...b.map((q) => Math.hypot(q[0] - mids[i][0], q[1] - mids[i][1])))), side, tiles };
+    return { ...m, x: 0, y: 0, open: 1, bands, mids, wides: bits.map((b, i) => Math.max(...b.map((q) => Math.hypot(q[0] - mids[i][0], q[1] - mids[i][1])))), side, tiles };
   };
   let poured: Pour | null = null;
   function draw(dt = 0, full = false, moved = true) {
@@ -114,10 +116,8 @@ export function createMixes(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
     const ink = p.ink(), drops: Drop[] = [];
     p.clear();
     for (const g of groups) {
-      p.flat(move(BLOCK, g.x, g.y), css(ink["seg-track"], 1 - smooth(g.open * 2)));
       g.members.forEach((m, i) => {
         const n = g.members.length, go = clamp((g.open - (0.3 * i) / n) / 0.7, 0, 1), e = smooth(go), [tx, ty] = g.tiles[i], mid = g.mids[i];
-        if (e > 0) p.flat(move(BLOCK, g.x + tx, g.y + ty, g.side / S), css(ink["seg-track"], smooth(e * 1.6)));
         const a = clamp((go - 0.86) / 0.14, 0, 1);
         if (a > 0) { p.lie(g.x + tx + 0.6, g.y + ty + g.side + line * 1.2, 0, () => p.write(m.name, line, css(ink.ink, a), 700)); p.lie(g.x + tx + 0.6, g.y + ty + g.side + line * 2.3, 0, () => p.write(`${+m.share.toFixed(1)}%`, line, css(ink.ink2, a), 600)); }
         drops.push({
@@ -127,14 +127,14 @@ export function createMixes(canvas: HTMLCanvasElement, pool: HTMLCanvasElement |
         });
       });
     }
-    if (!liquid?.ready()) { for (const d of drops) { const g = groups.find((x) => d.key.startsWith(x.id))!, t = d.key.slice(g.id.length), shape = move(BLOCK, d.x - d.side / 2, d.y - d.side / 2, d.side / S); p.shade(shape, d.z); p.solid(shape, d.z, DEEP, rgb(HUES[t] ?? "#04a668")); p.logo(t, d.x, d.y, d.z + DEEP, d.reach); } return; }
+    if (!liquid?.ready()) { let i = 0; for (const g of groups) g.members.forEach((_, n) => tile(p, drops[i++], n + 1)); return; }
     const each = p.size().w / Math.max(1, groups.length);
     poured = { cam, view: VIEW, time: turn.time(), dark: ink.bg[0] < 60, still, main: null, parts: groups.map((g, i) => ({ count: g.members.length, left: each * (i - 0.05), right: each * (i + 1) })), slide: 400, ends: [0, 1], run: 0, away: 0, broke: 1, off: [0, 0, 0], drops, beads: [], grip: [0, 0, 0, 0], wall: [1, 0, 0, 0], face: { key: "", alpha: 0, draw: () => {} } };
     liquid.frame(poured, dt, full);
   }
   const turn = loop(canvas, liquid, () => still, (dt) => {
     let busy = false;
-    for (const g of groups) { const want = g.id === open || !liquid ? 1 : 0; if (g.open === want) continue; busy = true; g.open = still ? want : clamp(g.open + Math.sign(want - g.open) * dt * 1.25, 0, 1); }
+    for (const g of groups) { const want = g.id === open || !liquid?.ready() ? 1 : 0; if (g.open === want) continue; busy = true; g.open = still ? want : clamp(g.open + Math.sign(want - g.open) * dt * 1.25, 0, 1); }
     return busy;
   }, draw);
   p.heard(turn.wake); liquid?.heard(turn.wake);

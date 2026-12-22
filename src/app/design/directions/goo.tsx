@@ -6,7 +6,7 @@
 import { useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { frame, useReducedMotion } from "motion/react";
 import { Theme } from "./d4";
-import { SOLID, flowing, gaveUp } from "./liquid";
+import { inTurn } from "./liquid";
 
 const BOXES = 14;
 const REACH = 60, MOST = 7, CLING = 10, BORED = 1500; // px from its edge a control notices the mouse, how far it swells by itself, how far it follows; ms without a move before it lets go
@@ -32,15 +32,14 @@ float bell(float x) { return exp(-x * x); }
 void main() {
   vec2 p = vec2(gl_FragCoord.x, uSize.y * uPx - gl_FragCoord.y) / uPx;
   float f = field(p); vec2 g = vec2(dFdx(f), -dFdy(f)) * uPx; // measured once, the slope from the pixels beside it: measuring six times took the driver four times as long to compile
-  vec4 under = vec4(uDeep[hit] * .7 * (1. - uDark), 1.) * (1. - smoothstep(-5., 5., f - dot(g, vec2(1., 2.6)))) * mix(.26, .42, uDark); // the shadow, tinted by the light it lets through
   f /= max(length(g), .3); // drawn out, its distances are put right again
-  float cover = clamp(.5 - f * uPx, 0., 1.); if (cover <= 0.) { frag = under; return; }
+  float cover = clamp(.5 - f * uPx, 0., 1.); if (cover <= 0.) { frag = vec4(0.); return; }
   vec4 b = uBox[hit]; vec2 q = rest(p) - b.xy; vec3 c = uInk[hit], light = uLight[hit];
   float u = clamp(b.w / 27., .45, 1.), y = q.y / b.w, side = b.z - abs(q.x), lower = smoothstep(-.3, 1., y);
   c = mix(mix(c, uDeep[hit], (1. - smoothstep(-1., .3, y)) * .45), light, lower * .35); // it lies deeper above, and the light that went in gathers below
   c = mix(c, light * 1.08 + .05, exp(-max(smin(side, b.w - q.y, 18. * u), 0.) / (6. * u)) * lower * .85);
   c = mix(c, vec3(1.), bell((b.w + q.y - 4.6 * u) / (1.5 * u)) * smoothstep(5., 26., side) * (1. - .8 * smoothstep(-.9, .7, q.x / b.z)) * mix(.62, .4, uDark)); // one line of light along the top
-  frag = vec4(c * cover, cover) + under * (1. - cover);
+  frag = vec4(c * cover, cover);
 }`;
 
 type Rgb = [number, number, number];
@@ -57,19 +56,20 @@ function jelly(text: string): Rgb[] {
 
 /** One WebGL2 canvas, off the page, paints every control; each keeps its own copy of the picture. */
 function createPainter() {
-  const canvas = document.createElement("canvas"), gl = gaveUp() ? null : canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: true });
+  const canvas = document.createElement("canvas"), gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
   const prog = gl.createProgram()!, aside = gl.getExtension("KHR_parallel_shader_compile"), places = new Map<string, WebGLUniformLocation | null>();
   for (const [type, code] of [[gl.VERTEX_SHADER, "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }"], [gl.FRAGMENT_SHADER, FRAG]] as const) { const s = gl.createShader(type)!; gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(prog, s); }
   gl.linkProgram(prog); gl.bindVertexArray(gl.createVertexArray());
-  let state: "making" | "ready" | "failed" = "making"; const stop = () => { state = "failed"; wake(); };
-  canvas.addEventListener("webglcontextlost", stop); addEventListener(SOLID, stop); // SOLID: the stage found this device too slow
+  canvas.addEventListener("webglcontextlost", quit);
   const u = (n: string) => { if (!places.has(n)) places.set(n, gl.getUniformLocation(prog, n)); return places.get(n)!; };
   return {
-    state() {
-      if (state !== "making" || (aside && !gl.getProgramParameter(prog, aside.COMPLETION_STATUS_KHR))) return state;
-      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.useProgram(prog); return (state = "ready"); }
-      console.error("goo:", gl.getProgramInfoLog(prog)); return (state = "failed");
+    /** Whether the driver is done with it. */
+    done() {
+      if (gl.isContextLost()) return true;
+      if (aside && !gl.getProgramParameter(prog, aside.COMPLETION_STATUS_KHR)) return false;
+      if (gl.getProgramParameter(prog, gl.LINK_STATUS)) gl.useProgram(prog); else { console.error("goo:", gl.getProgramInfoLog(prog)); painter = null; }
+      return true;
     },
     paint(to: CanvasRenderingContext2D, px: number, dark: boolean, soft: number, pull: number[], boxes: number[][], radii: number[][], inks: Rgb[][]) {
       const { width: w, height: h } = to.canvas;
@@ -82,7 +82,10 @@ function createPainter() {
     },
   };
 }
-let painter: ReturnType<typeof createPainter> | undefined;
+let painter: ReturnType<typeof createPainter> = null, made: Promise<void> | undefined;
+/** The phone took the graphics away: plain buttons from here on. Chrome gives them back, but what is copied from there is
+ * empty, and nobody can press a button they cannot see. */
+const quit = () => { painter = null; for (const c of all) c.plain(); };
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 type Spring = { x: number; v: number };
@@ -104,8 +107,7 @@ const next = () => { awake = true; frame.postRender(tick); }; // after the page'
 function tick({ timestamp: now }: { timestamp: number }) {
   awake = false;
   const dt = clamp((now - last) / 1000, 0.001, 0.04), quick = Math.min(1, dt * 18); last = now;
-  if (painter?.state() === "failed") { for (const c of all) c.plain(); return; }
-  if (painter?.state() !== "ready") return wake();
+  if (!painter) return;
   mouse.vx += ((mouse.x - mouse.wasX) / dt - mouse.vx) * quick; mouse.vy += ((mouse.y - mouse.wasY) / dt - mouse.vy) * quick; mouse.wasX = mouse.x; mouse.wasY = mouse.y;
   // the nearest control has the mouse, unless that is on something else that can be pressed, or has been left lying
   held = null; let least = REACH, busy = false;
@@ -135,7 +137,7 @@ function createControl(canvas: HTMLCanvasElement, host: HTMLElement, first: Opts
     const styles = els.map((el) => getComputedStyle(el));
     inks = styles.map((c) => jelly(c.getPropertyValue("--goo").trim() || base)); radii = styles.map((c) => [parseFloat(c.borderTopLeftRadius) || 0, parseFloat(c.borderTopRightRadius) || 0]);
   };
-  read();
+  read(); canvas.addEventListener("contextlost", quit); // its copy goes with them
 
   return {
     set(o: Opts) { opts = o; read(); dirty = true; },
@@ -199,8 +201,8 @@ export function Goo({ ink = "--action", parts, flow }: { ink?: string; parts?: s
   const opts = (): Opts => ({ ink, parts, flow, still, dark: getComputedStyle(ref.current!).colorScheme.includes("dark") });
   useEffect(() => {
     let gone = false, end = () => {};
-    flowing.then(() => {
-      if (gone || matchMedia("(forced-colors: active)").matches || !(painter ??= createPainter())) return;
+    (made ??= inTurn(() => { painter = createPainter(); return () => painter?.done() ?? true; })).then(() => {
+      if (gone || matchMedia("(forced-colors: active)").matches || !painter) return;
       const host = ref.current!.parentElement!, c = createControl(ref.current!, host, opts()); it.current = c;
       ref.current!.style.display = ""; host.style.isolation = "isolate"; if (getComputedStyle(host).position === "static") host.style.position = "relative";
       if (!all.size) { for (const k of KINDS) addEventListener(k, onPointer, { passive: true }); document.documentElement.addEventListener("pointerleave", onLeave); addEventListener("scroll", wake, { passive: true }); }

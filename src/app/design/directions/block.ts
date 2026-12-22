@@ -115,13 +115,66 @@ const ahead = (u: number, v: number) => v * COS - u * SIN; // larger is nearer t
 
 type Rgb = [number, number, number];
 export const rgb = (hex: string): Rgb => { const h = hex.trim().slice(1), n = parseInt(h.length === 3 ? h.replace(/./g, "$&$&") : h, 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const blend = (a: Rgb, b: Rgb, k: number): Rgb => [mix(a[0], b[0], k), mix(a[1], b[1], k), mix(a[2], b[2], k)];
 export const css = ([r, g, b]: Rgb, a = 1) => `rgb(${r | 0} ${g | 0} ${b | 0} / ${a})`;
+
+// The liquid's look on a plain canvas: for while the liquid is being prepared, and for a phone that cannot carry it. Dye,
+// light and reflections are worked out as liquid.ts does, for a body that lies still and is round at its edge.
+const RIM = 6.6, LAMP: Pt = [-0.826, -0.564]; // how round the edge is, and the way towards the light
+type Dot = { u: number; v: number; x: number; y: number; turn: number; most?: number }; // a place on an outline, the way it faces there, and how far in from it another side is nearer
+/** An outline in dots, its sharp corners worn round. */
+function soften(p: Pt[], n = 400): Dot[] {
+  const long = p.map((a, i) => { const b = p[(i + 1) % p.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); }), step = long.reduce((a, b) => a + b, 0) / n; let i = 0, gone = 0;
+  let us = new Float64Array(n), vs = new Float64Array(n);
+  for (let d = 0; d < n; d++) { while (i < p.length - 1 && gone + long[i] < d * step) gone += long[i++]; const a = p[i], b = p[(i + 1) % p.length], k = clamp((d * step - gone) / (long[i] || 1)); us[d] = mix(a[0], b[0], k); vs[d] = mix(a[1], b[1], k); }
+  const worn = (of: Float64Array) => { const out = new Float64Array(n); let sum = 0; for (let j = -7; j < 7; j++) sum += of[(j + n) % n]; for (let d = 0; d < n; d++) { sum += of[(d + 7) % n]; out[d] = sum / 15; sum -= of[(d - 7 + n) % n]; } return out; }; // as round as the liquid's corners
+  for (let turn = 0; turn < 3; turn++) { us = worn(us); vs = worn(vs); }
+  return Array.from(us, (u, d) => { const a = (d || n) - 1, b = (d + 1) % n, x = vs[b] - vs[a], y = us[a] - us[b], far = Math.hypot(x, y) || 1; return { u, v: vs[d], x: x / far, y: y / far, turn: (Math.atan2(y, x) * 180) / Math.PI }; });
+}
+/** The same outline in as few dots as show it: close together where it turns, further apart where it is straight. */
+const sparse = (o: Dot[]) => { let last: Dot | null = null; return o.filter((q) => { if (last && Math.abs(past(q.turn, last.turn - 180) - 180) < 7 && Math.hypot(q.u - last.u, q.v - last.v) < 7) return false; last = q; return true; }); };
+const deepest = (q: Dot, o: Dot[]) => { let most = 1e3; for (const e of o) { const u = e.u - q.u, v = e.v - q.v, deep = -(u * q.x + v * q.y); if (deep > 0.01) most = Math.min(most, (u * u + v * v) / (2 * deep)); } return most; };
+const past = (turn: number, from: number) => (((turn - from) % 360) + 360) % 360;
+/** The stretches of an outline that face between `from` and `wide` degrees on. */
+function facing(o: Dot[], from: number, wide: number) {
+  const on = o.map((q) => past(q.turn, from) <= wide), first = on.findIndex((x, i) => x && !on[(i || o.length) - 1]), runs: Dot[][] = [];
+  for (let i = 0; first >= 0 && i < o.length; i++) { const j = (first + i) % o.length; if (!on[j]) continue; if (!on[(j || o.length) - 1]) runs.push([]); runs[runs.length - 1].push(o[j]); }
+  return runs.filter((r) => r.length > 2);
+}
+/** How much light a slope gets: `up` is the sine of its angle, `to` says if it faces the lamp (1) or away from it (-1). */
+const lightOn = (up: number, to: number, h: number) => mix(0.58, 1.06, smooth((Math.sqrt(1 - up * up) * to * 0.639 + up * 0.768 + 0.55) / 1.4)) * mix(0.8, 1, smooth(h / 7)) * (1 + 0.6 * Math.max(0, -to) ** 1.6 * (1 - smooth(up / 0.75)) * smooth(h / 9));
+/** What its edge reflects: for every ten degrees of the way it faces, the lowest and the highest slope that gives the light back. */
+const SHEEN = [
+  { from: 175, alpha: 0.68, low: [50, 42.5, 48.5, 53.5, 58, 62, 65.5, 67.5, 69.5, 71, 71.5, 72, 78, 83], high: [53, 63, 71, 76, 79, 81, 82, 83, 83.5, 84, 84, 84, 83.5, 83.5] },
+  { from: 128, alpha: 0.5, low: [32, 29, 30, 32, 33], high: [40, 43.5, 45.5, 47.5, 48] },
+  { from: 35, alpha: 0.32, low: [56, 50, 47.5, 45, 47], high: [57, 58.5, 57, 54, 48] },
+];
+type Ink = [number, number, number, number?]; // a colour, and which of the patterns it runs in
+const DYE = 62, dyes = new Map<string, HTMLCanvasElement>(); // how far a pattern reaches to each side of a body's middle
+const flow = (x: number, y: number, t: number) => { x *= 0.042; y *= 0.042; for (let i = 0; i < 4; i++) { const u = x + 0.62 * Math.sin(y * 1.7 + t * 0.42 + i * 1.3), v = y + 0.62 * Math.cos(x * 1.6 - t * 0.36 + i * 2.1); x = u * 1.16; y = v * 1.16; } return 0.5 + 0.5 * Math.sin(x * 1.2 + y * 1.5); };
+/** liquid.ts's dyes as they lie when it starts; `k` is how far one has turned into the other. */
+function dye(a: Ink, b: Ink, k: number): HTMLCanvasElement {
+  const one = k <= 0 ? a : k >= 1 ? b : null, key = one ? one.join() : "", n = 64; let c = dyes.get(key); if (c && one) return c;
+  if (!c) { c = document.createElement("canvas"); c.width = c.height = n; dyes.set(key, c); }
+  const ctx = c.getContext("2d", { willReadFrequently: true })!; // kept out of the graphics' memory, which a phone may empty
+  if (!one) { ctx.globalAlpha = 1; ctx.drawImage(dye(a, a, 0), 0, 0); ctx.globalAlpha = k; ctx.drawImage(dye(b, b, 0), 0, 0); return c; }
+  const img = ctx.createImageData(n, n), [r, g, l] = one.map((v) => v! / 255), seed = one[3] ?? 1, blue = l > 0.9 && r + g < 0.1, dim = 1 - smooth((Math.max(r, g, l) - 0.16) / 0.18);
+  const over = (c: number[], d: number[], from: number, x: number, most: number) => { const k = smooth((x - from) / (1 - from)) * most; return c.map((v, i) => mix(v, clamp(d[i]), k)); }, greys = (c: number[], d: number[]) => c.map((v, i) => mix(clamp(v), d[i], dim));
+  const cool = greys([r * 0.35, g * 0.95 + 0.1, l * 1.05 + 0.34], [0.17, 0.21, 0.33]), warm = greys([r * 1.2 + 0.3, g * 1.2 + 0.2, l * 0.7], [0.33, 0.3, 0.37]);
+  for (let i = 0; i < n * n; i++) {
+    const [u, v] = [i % n, Math.floor(i / n)].map((x) => ((x + 0.5) / n - 0.5) * DYE * 2 + (blue ? S / 2 : 0)); let q = [r, g, l];
+    if (blue) { const f = flow(u * 0.62, v * 0.62, 4), e = flow(v * 0.7 + 31, u * 0.7 + 31, 4.8), h = flow(u * 0.5 - 57, v * 0.5 - 57, 3.6); q = over(over(over(q, [0.02, 0, 0.5], 0.25, f, 0.85), [0.06, 0.36, 1], 0.35, e * (0.55 + 0.45 * h), 0.95), [0.05, 0.74, 1], 0.45, h * e, 0.75); }
+    else { const f = flow(u * 1.15 + seed * 17, v * 1.15 + seed * 17, 4), e = flow(v * 1.3 + seed * 29, u * 1.3 + seed * 29, 5.2); q = over(over(over(q, q.map((c) => c * 0.5), 0.35, f, 0.7), cool, 0.35, e, 0.9), warm, 0.4, (1 - f) * (1 - e * 0.5), 0.9); }
+    img.data.set([...q.map((c) => c * 255), 255], i * 4);
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
 
 /** The painter: a canvas, its view, and the few things that can be put on the floor. */
 export function painter(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d"), cam: Cam = { k: 1, x: 0, y: 0 }, pics = new Map<string, HTMLImageElement>();
   if (!ctx) throw new Error("No canvas to draw on"); // a phone short of memory can refuse one
+  canvas.addEventListener("contextrestored", () => onPic()); // or take it away with what was drawn on it, and give it back empty
   let dpr = 1, w = 0, h = 0, font = "sans-serif", onPic = () => {}, ink: Record<string, Rgb> = {};
   const at = (u: number, v: number, z = 0): Pt => { const [x, y] = seen(u, v, z); return [cam.x + x * cam.k, cam.y + y * cam.k]; };
   const trace = (p: Pt[], z: number) => { ctx.beginPath(); p.forEach(([u, v], i) => { const [x, y] = at(u, v, z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.closePath(); };
@@ -157,27 +210,40 @@ export function painter(canvas: HTMLCanvasElement) {
     /** The point of a face, `z` up, under a point of the canvas. */
     under(x: number, y: number, z: number): Pt { const a = (x - cam.x) / cam.k, b = ((y - cam.y) / cam.k + z * RISE) / FLAT; return [a * COS - b * SIN, a * SIN + b * COS]; },
     flat(p: Pt[], color: string) { if (p.length > 2) { trace(p, 0); ctx.fillStyle = color; ctx.fill(); } },
-    /** The shadow a solid throws, `z` above where it falls: close and firm, or wide and faint from high up. `on` is the
-     * face it falls on, when that is not the floor. */
-    shade(p: Pt[], z: number, on?: { face: Pt[]; z: number }) {
-      if (p.length < 3) return;
-      const far = 1e4, high = clamp(z / 260);
-      ctx.save(); if (on) { trace(on.face, on.z); ctx.clip(); }
-      ctx.shadowColor = `rgb(4 9 26 / ${mix(0.34, 0.05, Math.sqrt(high))})`; ctx.shadowBlur = mix(5, 46, high) * cam.k * dpr * 0.8; ctx.shadowOffsetX = far * dpr;
-      ctx.beginPath(); move(p, 5 + z * 0.05, 5 + z * 0.05).forEach(([u, v], i) => { const [x, y] = at(u, v, on?.z ?? 0); if (i) ctx.lineTo(x - far, y); else ctx.moveTo(x - far, y); });
-      ctx.fillStyle = "#000"; ctx.fill(); ctx.restore();
-    },
-    solid(p: Pt[], z: number, tall: number, color: Rgb) {
-      if (p.length < 3) return;
-      const sides = p.map((a, i) => { const b = p[(i + 1) % p.length], dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy) || 1; return { a, b, nx: dy / long, ny: -dx / long, long }; }).filter((e) => e.long > 1e-4 && e.ny * COS - e.nx * SIN > 0)
-        .sort((e, f) => ahead(e.a[0] + e.b[0], e.a[1] + e.b[1]) - ahead(f.a[0] + f.b[0], f.a[1] + f.b[1]));
-      ctx.lineJoin = "round";
-      for (const e of sides) { // lit from the left: a side facing it keeps more of its colour
-        const lit = css(blend([4, 7, 22], color, 0.56 + 0.3 * clamp(-e.nx * 0.95 + e.ny * 0.1, -0.5, 1))), a = at(...e.a, z + tall), b = at(...e.b, z + tall), c = at(...e.b, z), d = at(...e.a, z);
-        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); ctx.fillStyle = lit; ctx.fill(); ctx.strokeStyle = lit; ctx.lineWidth = 0.7; ctx.stroke();
+    /** A solid that looks as the liquid does. `b` is an ink it is `k` of the way to; its dye lies around `[mu, mv]`. */
+    solid(p: Pt[], z: number, tall: number, a: Ink, b = a, k = 0, [mu, mv] = middle(p)) {
+      const wide = Math.sqrt(Math.abs(area(p))); if (!(wide > 0.5)) return; // a tile on its way out ends as nothing
+      const all = soften(p), o = sparse(all), rim = Math.min(RIM, wide * 0.24, tall / 2), top = z + tall - rim, body = new Path2D();
+      const spot = (q: Dot, slope: number, base = top, more = 0) => { // on the edge where it slopes so, or where the next side is met before that
+        const most = (q.most ??= deepest(q, o)), s = Math.min((slope * Math.PI) / 180, most < rim ? Math.acos(1 - most / rim) : 9), by = Math.min(most, rim * (1 - Math.cos(s)) + more); return at(q.u - q.x * by, q.v - q.y * by, base + rim * Math.sin(s));
+      };
+      // the light on its sides, from the one nearest the lamp to the one furthest from it: only those that can be seen from here
+      const away = (q: Dot) => -q.u * LAMP[0] - q.v * LAMP[1], first = o.reduce((a, q) => (away(q) < away(a) ? q : a)), far = Math.max(...o.map(away)) - away(first);
+      const side = o.filter((q) => ahead(q.x, q.y) > 0).map((q) => [(away(q) - away(first)) / far, q.x * LAMP[0] + q.y * LAMP[1]]).sort((a, b) => a[0] - b[0]), lit = [side[0], side[side.length - 1]];
+      while (lit.length < 7) { // the few places where the light turns most: a phone draws a gradient of more than 8 colours another, slower way
+        const off = side.map(([x, to]) => { const i = Math.max(1, lit.findIndex((l) => l[0] >= x)), [a, b] = [lit[i - 1], lit[i]]; return Math.abs(mix(a[1], b[1], clamp((x - a[0]) / (b[0] - a[0] || 1))) - to); }), most = Math.max(...off);
+        if (most < 0.05) break; lit.push(side[off.indexOf(most)]); lit.sort((a, b) => a[0] - b[0]);
       }
-      trace(p, z + tall); ctx.fillStyle = css(color); ctx.fill();
-      ctx.strokeStyle = css(blend(color, [255, 255, 255], 0.42)); ctx.lineWidth = Math.max(1, cam.k * 0.28); ctx.stroke(); // the edge catches the light
+      const gx = -LAMP[0] * COS - LAMP[1] * SIN, gy = (LAMP[0] * SIN - LAMP[1] * COS) / FLAT, run = (far * cam.k) / (gx * gx + gy * gy);
+      // thin layers from the floor up, in grey: how much light each gets
+      const layer = (slope: number, on: number, base: number) => {
+        const path = new Path2D(), up = Math.sin((on * Math.PI) / 180), [x, y] = spot(first, slope, base), light = ctx.createLinearGradient(x, y, x + gx * run, y + gy * run);
+        for (const q of o) path.lineTo(...spot(q, slope, base)); path.closePath();
+        for (const [where, to] of lit) { const grey = 255 * Math.min(1, lightOn(up, to, base - z + rim * up)); light.addColorStop(where, css([grey, grey, grey])); }
+        ctx.fillStyle = light; ctx.fill(path); body.addPath(path);
+      };
+      layer(-36, -27, z + rim); layer(-18, -9, z + rim); for (let h = rim; h < tall - rim; h += rim) layer(0, 0, z + h);
+      const steps = Math.round(clamp((rim * cam.k * dpr) / 3, 4, 12)); for (let i = 0; i <= steps; i++) layer((i / steps) * 90, Math.min(90, ((i + 0.5) / steps) * 90), top);
+      ctx.save(); ctx.clip(body); ctx.globalCompositeOperation = "multiply"; lie(mu, mv, z + tall, () => ctx.drawImage(dye(a, b, k), -DYE, -DYE, DYE * 2, DYE * 2)); ctx.restore();
+      const white = (alpha: number) => { ctx.fillStyle = css([255, 255, 255], alpha * (ink.bg[0] < 60 ? 0.78 : 1)); ctx.fill(); };
+      for (const { from, alpha, low, high } of SHEEN) for (const run of facing(all, from, (low.length - 1) * 10)) {
+        const slope = (q: Dot, of: number[]) => { const x = past(q.turn, from) / 10, i = Math.min(Math.floor(x), of.length - 2); return mix(of[i], of[i + 1], x - i); };
+        ctx.beginPath(); for (const q of run) ctx.lineTo(...spot(q, slope(q, low))); for (const q of run.reverse()) ctx.lineTo(...spot(q, slope(q, high))); white(alpha);
+      }
+      for (const run of facing(all, 215, 100)) { // along its back the window reaches onto the top
+        const deep = (k: number) => spot(run[Math.round((run.length - 1) * k)], 90, top, Math.min(17, wide * 0.36, run.length * 0.55 * Math.hypot(all[1].u - all[0].u, all[1].v - all[0].v)));
+        ctx.beginPath(); for (const q of run) ctx.lineTo(...spot(q, 84)); ctx.bezierCurveTo(...deep(0.8), ...deep(0.2), ...spot(run[0], 84)); white(0.42);
+      }
     },
     /** A token's picture once it has loaded; what waits for it is drawn again then. */
     pic,
@@ -225,10 +291,11 @@ export function loop(canvas: HTMLCanvasElement, liquid: Liquid | null, still: ()
     const dt = clamp((now - last) / 1000, 0, 0.1), busy = step(Math.min(dt, 0.05)); last = now;
     const quick = busy || !!liquid?.lively(time), doze = !quick && now - stirred > DOZE;
     pace = clamp(pace + (doze ? -dt / 2.5 : dt / 0.4)); time += dt * pace; owed += dt; dirty ||= busy || wasBusy;
-    const waiting = !!liquid && !liquid.ready(), skip = waiting ? !dirty : !!liquid && owed < 0.0105; // a 120 Hz screen gets 60
+    if (near) liquid?.begin();
+    const flows = !!liquid?.ready(), skip = !!liquid && (flows ? owed < 0.0105 : !dirty); // a 120 Hz screen gets 60
     if (!skip) { const moved = dirty; dirty = false; draw(owed, quick && wasQuick, moved); owed = 0; wasBusy = busy; wasQuick = quick; }
     inside = false;
-    if (busy || dirty || (liquid && near && (waiting || (!still() && (pace > 0 || !doze))))) next(!quick && !dirty && !waiting && !skip);
+    if (busy || dirty || (flows && near && !still() && (pace > 0 || !doze))) next(!quick && !dirty && !skip);
   };
   const start = () => { if (raf || inside || gone) return; clearTimeout(nap); nap = 0; last = performance.now(); raf = requestAnimationFrame(tick); };
   const wake = () => { dirty = true; stirred = performance.now(); start(); }; // something about the scene has changed
@@ -273,7 +340,7 @@ export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement 
   let pieces: Piece[] = [], aim: Cam = { ...cam }, room = { t: 24, r: 24, b: 24, l: 24 };
 
   function arrange() {
-    const { w, h } = p.size(); if (!w || !h) return;
+    const { w, h } = p.size(); if (w <= room.l + room.r || h <= room.t + room.b) return; // a page in a tab behind another has no size yet
     const live = pieces.filter((x) => x.to > 0), sides = live.map((x) => Math.max(9, S * Math.sqrt(x.to * invested))), out = places(sides, w < 500, (corners) => p.frame(corners, room).k);
     ({ words, line } = out);
     live.forEach((x, i) => { x.ta = sides[i]; [x.tu, x.tv] = out.at[i]; if (!x.a) { x.a = x.ta; x.u = x.tu; x.v = x.tv; } });
@@ -286,11 +353,11 @@ export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement 
     if (!moved && liquid?.ready()) { if (poured) liquid.frame({ ...poured, time: turns.time() }, dt, full); return; }
     const ink = p.ink(), blue = ink.hero, t = clock;
     p.clear();
-    const cut = cutBlock(slideFor(Math.max(0.0012, share))), some = share > 0.0005, live = pieces.filter((x) => x.share > 0.0004);
-    // the floor: the rule marked out, and a place for each stock
-    const marked = t < LAND && asked > 0 ? cutBlock(slideFor(asked)).corner : some ? cut.corner : [];
-    p.flat(BLOCK, css(ink["art-kept"])); p.flat(marked, css(ink["art-inv"]));
-    for (const x of live) { p.flat(move(BLOCK, x.u, x.v, x.a / S), css(ink["seg-track"], Math.min(1, x.share / Math.max(1e-6, x.to || x.share)))); }
+    const cut = cutBlock(slideFor(Math.max(0.0012, share))), some = share > 0.0005, live = pieces.filter((x) => x.share > 0.0004), n = live.length, gone = live.map((x, i) => clamp(Math.min(x.born, (t - 2 - 0.13 - (n > 1 ? (0.37 * i) / (n - 1) : 0)) / 0.5))); // how far each piece is on its way
+    // the floor: the rule marked out, and a place for each stock. Each is there until something lies on it
+    const bare = pay > 0 ? 1 - smooth((t - LAND) / 0.3) : 1, marked = asked > 0 ? cutBlock(slideFor(asked)).corner : [];
+    if (bare > 0) { p.flat(BLOCK, css(ink["art-kept"], bare)); p.flat(marked, css(ink["art-inv"], bare)); }
+    live.forEach((x, i) => { if (gone[i] < 1) p.flat(move(BLOCK, x.u, x.v, x.a / S), css(ink["seg-track"], Math.min(1, x.share / Math.max(1e-6, x.to || x.share)) * (1 - smooth((gone[i] - 0.6) / 0.4)))); });
     const early = 1 - smooth(t / 0.5); // before the payment covers it, the floor says the rule
     if (early > 0) {
       const say = (text: string, u: number, v: number, size: number, color: Rgb) => p.lie(u, v, 0, () => p.write(text, size, css(color, early)));
@@ -299,13 +366,13 @@ export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement 
     }
     // the block: falls with its full weight, gives a little, recovers
     const fall = clamp(t / LAND), up = t < 1 ? DROP * (1 - fall * fall) : 0, tall = DEEP * (1 - 0.16 * Math.sin(Math.PI * clamp((t - LAND) / 0.16)));
-    const run = smooth((t - 1) / 0.55), away = smooth((t - 1.55) / 0.45), broke = clamp((t - 2) / 0.12), n = live.length;
+    const run = smooth((t - 1) / 0.55), away = smooth((t - 1.55) / 0.45), broke = clamp((t - 2) / 0.12);
     drag = false;
     if (t <= 0 || pay <= 0) { liquid?.clear(); poured = null; return; }
     const off: Pt = [6.5 * away, -6.5 * away], hop = 8 * Math.sin(Math.PI * away);
     const { bits, bands } = away > 0 && some ? shatter(cut.corner, live.map((x) => x.share)) : { bits: [] as Pt[][], bands: [] as Pt[] };
     const flying = live.map((x, i) => {
-      const go = clamp(Math.min(x.born, (t - 2 - 0.13 - (n > 1 ? (0.37 * i) / (n - 1) : 0)) / 0.5)), e = smooth(go), bit = bits[i] ?? [], mid = bit.length ? middle(bit) : ([S, 0] as Pt), lean = (i - (n - 1) / 2) * 1.5 * smooth(broke);
+      const go = gone[i], e = smooth(go), bit = bits[i] ?? [], mid = bit.length ? middle(bit) : ([S, 0] as Pt), lean = (i - (n - 1) / 2) * 1.5 * smooth(broke);
       const lo = bit.reduce((b, q, j) => (q[0] + q[1] * 1.01 < bit[b][0] + bit[b][1] * 1.01 ? j : b), 0), here: Pt = [mix(mid[0] + off[0] + lean * 0.7, x.u + x.a / 2, e), mix(mid[1] + off[1] + lean * 0.7, x.v + x.a / 2, e)];
       const shape = move(morph(move(from(bit, lo), -mid[0], -mid[1]), move(BLOCK, -x.a / 2, -x.a / 2, x.a / S), smooth((go - 0.08) / 0.7)), ...here);
       const c = bit.length ? centroid(bit) : mid, spot: Pt = [here[0] + (c[0] - mid[0]) * (1 - e), here[1] + (c[1] - mid[1]) * (1 - e)];
@@ -340,25 +407,24 @@ export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement 
       liquid.frame(poured, dt, full);
       return;
     }
-    if (away <= 0) p.shade(BLOCK, up); else { p.shade(cut.kept, 0); for (const f of flying) p.shade(f.shape, f.z); }
+    const mid = S / 2, hues = flying.map((f, i): Ink => [...rgb(HUE[f.x.t] ?? "#04a668"), i + 1]), green: Ink = [...ink.inv, 3];
     const block = () => {
-      p.solid(away > 0 && some ? cut.kept : BLOCK, up, tall, blue);
+      p.solid(away > 0 && some ? cut.kept : BLOCK, up, tall, blue, blue, 0, [mid, mid]);
       if (run > 0 && away <= 0 && some) { // the cut runs along its curve before the corner lets go
         ctx.beginPath(); cut.path.slice(0, Math.max(2, Math.ceil(cut.path.length * run))).forEach(([u, v], i) => { const q = p.at(u, v, tall); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); });
         ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, cam.k * 0.6); ctx.lineCap = "round"; ctx.stroke();
       }
       face.solid(up + tall);
-      if (drag) { const big = held ? 1.14 : 1; p.lie(gu - 1, gv + 1, DEEP + 0.5, () => { ctx.globalAlpha = show; ctx.rotate(turn); ctx.scale(big, big); ctx.beginPath(); ctx.roundRect(-8, -2.6, 16, 5.2, 2.6); ctx.shadowColor = "rgb(4 9 26 / 0.4)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3; ctx.fillStyle = "#fff"; ctx.fill(); ctx.shadowColor = "transparent"; ctx.strokeStyle = "#080e1b"; ctx.lineWidth = 0.9; ctx.stroke(); }); }
+      if (drag) { const big = held ? 1.14 : 1; p.lie(gu - 1, gv + 1, DEEP + 1.4, () => { ctx.globalAlpha = show; ctx.rotate(turn); ctx.scale(big, big); ctx.beginPath(); ctx.roundRect(-8, -2.6, 16, 5.2, 2.6); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#080e1b"; ctx.lineWidth = 0.9; ctx.stroke(); }); }
     };
     const whole = away > 0 && some && broke <= 0; // the corner is one piece, the mark's own, until it breaks by stock
-    const piece = (f: (typeof flying)[number]) => {
-      if (f.z > DEEP) p.shade(f.shape, f.z - DEEP, { face: cut.kept, z: DEEP });
-      p.solid(f.shape, f.z, DEEP, blend(blend(blue, ink.inv, away), rgb(HUE[f.x.t] ?? "#04a668"), broke));
+    const piece = (f: (typeof flying)[number], i: number) => {
+      p.solid(f.shape, f.z, DEEP, green, hues[i], broke);
       p.logo(f.x.t, ...f.spot, f.z + DEEP, f.r, broke);
       label(f);
     };
     // whatever is behind first; a piece above the block's top is in front of it
-    [...(whole ? [{ near: ahead(S, 0), draw: () => p.solid(move(cut.corner, ...off), hop, DEEP, blend(blue, ink.inv, away)) }] : flying.map((f) => ({ near: f.z > DEEP ? 500 + f.z : ahead(...f.spot), draw: () => piece(f) }))), { near: ahead(30, 54), draw: block }].sort((a, b) => a.near - b.near).forEach((o) => o.draw());
+    [...(whole ? [{ near: ahead(S, 0), draw: () => p.solid(move(cut.corner, ...off), hop, DEEP, blue, green, away, [mid + off[0], mid + off[1]]) }] : flying.map((f, i) => ({ near: f.z > DEEP ? 500 + f.z : ahead(...f.spot), draw: () => piece(f, i) }))), { near: ahead(30, 54), draw: block }].sort((a, b) => a.near - b.near).forEach((o) => o.draw());
   }
 
   // The payment played through: when each stretch of the clock starts and ends, in seconds.
@@ -417,7 +483,7 @@ export function createSend(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement |
     const ink = p.ink(), done = smooth(place), u = done * APART, z = high * (liquid ? 9 : 14) + 4 * place * (1 - place) * 34, tall = DEEP * (1 - 0.16 * Math.sin(Math.PI * landed)), line = p.size().w < 500 ? 12.5 : 8.6;
     p.clear();
     [0, 1].forEach((i) => {
-      p.flat(move(BLOCK, i * APART, 0), css(blend(ink["seg-track"], ink[i ? "art-inv" : "art-kept"], i ? done : 1 - done)));
+      p.flat(move(BLOCK, i * APART, 0), css(ink["seg-track"], i ? 1 - done : done)); // the place it does not lie on
       p.lie(i * APART + 1, S + 5 + line, 0, () => p.write(names[i], line, css(ink[(i ? done > 0.5 : done <= 0.5) ? "ink" : "ink2"]), 650, S + 6));
     });
     if (liquid?.ready()) {
@@ -430,7 +496,7 @@ export function createSend(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement |
       return;
     }
     const here = move(BLOCK, u, 0);
-    p.shade(here, z); p.solid(here, z, tall, ink.hero); p.logo("USDC", u + 38, 40, z + tall, 21, 1, false);
+    p.solid(here, z, tall, ink.hero); p.logo("USDC", u + 38, 40, z + tall, 21, 1, false);
   }
   const turns = loop(canvas, liquid, () => still, (dt) => {
     let busy = false;

@@ -10,7 +10,7 @@
 .kept img { margin-left: 9px; } /* a margin on the logo, not padding on the part: padding would move the seam */
 .leg { justify-content: center; }
 .track img { flex: none; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85); }
-.seam { position: absolute; left: 0; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(var(--shade) / 0.25); pointer-events: none; z-index: 2; }
+.seam { position: absolute; left: 0; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--ink); pointer-events: none; z-index: 2; }
 .bar:has(.input:focus-visible) .seam { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4px var(--surface), 0 0 0 6px var(--kept); }
 
 /* Transparent on top: its thumb is a 48px touch target over the seam. */
