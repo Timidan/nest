@@ -198,7 +198,7 @@ export function painter(canvas: HTMLCanvasElement) {
       const box = canvas.getBoundingClientRect(), look = getComputedStyle(canvas);
       dpr = Math.min(2, devicePixelRatio || 1); w = box.width; h = box.height; font = look.fontFamily;
       if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
-      ink = Object.fromEntries(["bg", "surface", "ink", "ink2", "seg-track", "line2", "art-kept", "art-inv", "hero", "kept", "inv", "loss"].map((n) => [n, rgb(look.getPropertyValue(`--${n}`))]));
+      ink = Object.fromEntries(["bg", "surface", "ink", "ink2", "line2", "art-kept", "art-inv", "hero", "kept", "inv", "loss"].map((n) => [n, rgb(look.getPropertyValue(`--${n}`))]));
     },
     clear() { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); },
     /** What a fit of these corners into the canvas looks like, leaving `room` around it. */
@@ -328,7 +328,7 @@ function places(sides: number[], small: boolean, fit: (corners: Spot[]) => numbe
 
 /**
  * The stage. Its clock runs 0 to 3, whether time, the hand or the scroll moves it: 0 the rule marked out on the floor ·
- * 1 the payment has landed on it, whole · 2 the rule has cut it (the mark) · 3 the corner's pieces lie in their places.
+ * 1 the payment has landed, whole · 2 the rule has cut it (the mark) · 3 the corner's pieces lie in their places.
  */
 export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement | null) {
   const p = painter(canvas), { ctx, cam } = p, liquid = pool ? createLiquid(pool) : null; // with a second canvas the payment is a liquid; the first keeps the floor
@@ -354,15 +354,12 @@ export function createStage(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement 
     const ink = p.ink(), blue = ink.hero, t = clock;
     p.clear();
     const cut = cutBlock(slideFor(Math.max(0.0012, share))), some = share > 0.0005, live = pieces.filter((x) => x.share > 0.0004), n = live.length, gone = live.map((x, i) => clamp(Math.min(x.born, (t - 2 - 0.13 - (n > 1 ? (0.37 * i) / (n - 1) : 0)) / 0.5))); // how far each piece is on its way
-    // the floor: the rule marked out, and a place for each stock. Each is there until something lies on it
-    const bare = pay > 0 ? 1 - smooth((t - LAND) / 0.3) : 1, marked = asked > 0 ? cutBlock(slideFor(asked)).corner : [];
-    if (bare > 0) { p.flat(BLOCK, css(ink["art-kept"], bare)); p.flat(marked, css(ink["art-inv"], bare)); }
-    live.forEach((x, i) => { if (gone[i] < 1) p.flat(move(BLOCK, x.u, x.v, x.a / S), css(ink["seg-track"], Math.min(1, x.share / Math.max(1e-6, x.to || x.share)) * (1 - smooth((gone[i] - 0.6) / 0.4)))); });
-    const early = 1 - smooth(t / 0.5); // before the payment covers it, the floor says the rule
-    if (early > 0) {
-      const say = (text: string, u: number, v: number, size: number, color: Rgb) => p.lie(u, v, 0, () => p.write(text, size, css(color, early)));
+    // the floor says the rule, and is bare again before the payment touches it
+    const bare = pay > 0 ? 1 - smooth(t / 0.5) : 1;
+    if (bare > 0) {
+      const marked = asked > 0 ? cutBlock(slideFor(asked)).corner : [], say = (text: string, u: number, v: number, size: number, color: Rgb) => p.lie(u, v, 0, () => p.write(text, size, css(color, bare)));
+      p.flat(BLOCK, css(ink["art-kept"], bare)); p.flat(marked, css(ink["art-inv"], bare));
       say(`${Math.round((1 - asked) * 100)}%`, 7, S - 9, asked > 0.6 ? 11 : 19, ink.kept); if (marked.length && asked > 0.08) { const [u, v] = centroid(marked); say(`${Math.round(asked * 100)}%`, u - 8, v + 3, 11, ink.inv); }
-      for (const x of live) p.logo(x.t, x.u + x.a / 2, x.v + x.a / 2, 0, x.a * 0.27, 0.45 * early, false);
     }
     // the block: falls with its full weight, gives a little, recovers
     const fall = clamp(t / LAND), up = t < 1 ? DROP * (1 - fall * fall) : 0, tall = DEEP * (1 - 0.16 * Math.sin(Math.PI * clamp((t - LAND) / 0.16)));
@@ -482,10 +479,7 @@ export function createSend(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement |
     if (!moved && poured && liquid?.ready()) return liquid.frame({ ...poured, time: turns.time() }, dt, full);
     const ink = p.ink(), done = smooth(place), u = done * APART, z = high * (liquid ? 9 : 14) + 4 * place * (1 - place) * 34, tall = DEEP * (1 - 0.16 * Math.sin(Math.PI * landed)), line = p.size().w < 500 ? 12.5 : 8.6;
     p.clear();
-    [0, 1].forEach((i) => {
-      p.flat(move(BLOCK, i * APART, 0), css(ink["seg-track"], i ? 1 - done : done)); // the place it does not lie on
-      p.lie(i * APART + 1, S + 5 + line, 0, () => p.write(names[i], line, css(ink[(i ? done > 0.5 : done <= 0.5) ? "ink" : "ink2"]), 650, S + 6));
-    });
+    [0, 1].forEach((i) => p.lie(i * APART + 1, S + 5 + line, 0, () => p.write(names[i], line, css(ink[(i ? done > 0.5 : done <= 0.5) ? "ink" : "ink2"]), 650, S + 6)));
     if (liquid?.ready()) {
       const usdc = p.pic("USDC");
       poured = {

@@ -37,5 +37,5 @@
 .open { justify-self: stretch; gap: 8px; }
 .skip { appearance: none; justify-self: center; min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--ink2); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .skip:focus-visible { outline: 2px solid var(--focus, var(--action)); outline-offset: 2px; border-radius: 8px; }
-.fly { position: fixed; z-index: 49; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #ffffff; color: #0b1020; box-shadow: 0 10px 20px -8px rgb(11 16 32 / 0.5); pointer-events: none; }
+.fly { position: fixed; z-index: 49; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #ffffff; color: #0b1020; box-shadow: 0 0 0 1px var(--line2); pointer-events: none; }
 .install { appearance: none; justify-self: center; min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

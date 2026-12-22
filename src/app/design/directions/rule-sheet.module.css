@@ -100,7 +100,7 @@
 }
 
 .figures button:last-child,
-.footer b:last-child {
+.footer p b:last-child {
   color: var(--gain);
 }
 
@@ -158,15 +158,13 @@
   background: var(--surface);
 }
 
-/* The shadow is painted once. Its opacity changes on lift. */
+/* A row that is held has an edge. */
 .row::before {
   content: "";
   position: absolute;
   inset: 0 -5px;
   border-radius: inherit;
-  box-shadow:
-    0 2px 5px #0b10200d,
-    0 12px 26px -8px #0b102045;
+  box-shadow: 0 0 0 1px var(--line2);
   opacity: 0;
   pointer-events: none;
 }
@@ -343,7 +341,7 @@
   margin-bottom: 2px;
 }
 
-.footer b {
+.footer p b {
   color: var(--ink);
   white-space: nowrap;
 }
@@ -402,9 +400,8 @@
   place-items: center;
   padding: 10px 18px;
   background: var(--ink);
-  color: white;
+  color: var(--surface);
   border-radius: 24px;
-  box-shadow: 0 9px 22px -9px #0b102080;
   font-size: 14px;
   font-weight: 600;
 }

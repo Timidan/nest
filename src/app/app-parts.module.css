@@ -108,7 +108,7 @@
 }
 
 /* A sheet opened from another sheet: edged, and on wide screens a little narrower, so it reads as the layer on top. */
-.nested.nested { box-shadow: 0 0 0 1px var(--line2), var(--card-shadow); }
+.nested.nested { box-shadow: 0 0 0 1px var(--line2); }
 @media (min-width: 721px) { .nested.nested { width: min(440px, calc(100vw - 64px)); } }
 
 /* ── Rehearsal ────────────────────────────────────────────────────────── */
