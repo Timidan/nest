@@ -45,11 +45,12 @@ export function Hint({ label, children, plain, className, style }: { label: Reac
 export const Hints = ({ children }: { children: React.ReactNode }) => <Tooltip.Provider delay={120}>{children}</Tooltip.Provider>;
 
 /** A selector: the options share one grey track and the chosen one is the lighter block. Never an accent colour. */
-export function Seg<T extends string | number>({ value, onChange, options, label, className }: {
-  value: T; onChange: (v: T) => void; options: readonly (readonly [T, React.ReactNode])[]; label: string; className?: string;
+export function Seg<T extends string | number>({ value, onChange, options, label, className, children }: {
+  value: T; onChange: (v: T) => void; options: readonly (readonly [T, React.ReactNode])[]; label: string; className?: string; children?: React.ReactNode;
 }) {
   return (
     <div role="group" aria-label={label} className={`${s.seg} ${className ?? ""}`}>
+      {children}
       {options.map(([id, text]) => (
         <button key={String(id)} type="button" aria-pressed={value === id} onClick={() => onChange(id)}>{text}</button>
       ))}

@@ -245,8 +245,12 @@ function follow(j: Jelly, b: Body, dt: number) {
 /** Some screens cannot carry this: the graphics are drawn in software, the context is taken away, or even half the pixels
  * come too slowly. Then every scene on the page is told, and is a solid for the rest of the visit. */
 export const SOLID = "nest:solid";
-const gaveUp = () => { try { return sessionStorage.getItem(SOLID) === "1"; } catch { return false; } };
+export const gaveUp = () => { try { return sessionStorage.getItem(SOLID) === "1"; } catch { return false; } };
 const giveUp = () => { try { sessionStorage.setItem(SOLID, "1"); } catch { /* private window: it is asked again next time */ } dispatchEvent(new Event(SOLID)); };
+
+/** Settles when the first liquid on the page is ready. Whatever else needs the graphics driver waits for it: two programs compiling at once freeze a phone. */
+let flows = () => {};
+export const flowing = new Promise<void>((done) => { flows = done; });
 
 export function createLiquid(canvas: HTMLCanvasElement) {
   if (gaveUp()) return null;
@@ -264,7 +268,7 @@ export function createLiquid(canvas: HTMLCanvasElement) {
     if (up || gone || !fragS) return up;
     if (aside ? !gl.getProgramParameter(prog, aside.COMPLETION_STATUS_KHR) : asked++ < 30) return false;
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error("liquid:", gl.getShaderInfoLog(fragS) || gl.getProgramInfoLog(prog)); gone = true; giveUp(); return false; }
-    gl.useProgram(prog); gl.uniform1i(u("uFace"), 0); gl.uniform1i(u("uLogos"), 1); up = true; if (late) size(); onLoad();
+    gl.useProgram(prog); gl.uniform1i(u("uFace"), 0); gl.uniform1i(u("uLogos"), 1); up = true; flows(); if (late) size(); onLoad();
     return true;
   };
   let gone = false; const lost = () => { if (!gone) giveUp(); }; canvas.addEventListener("webglcontextlost", lost);

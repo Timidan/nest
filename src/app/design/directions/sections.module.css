@@ -28,7 +28,8 @@
 .off button { flex: none; appearance: none; position: relative; width: 58px; height: 34px; padding: 0; border: 0; border-radius: 17px; background: var(--line2); cursor: pointer; transition: background 180ms ease-out; }
 .off button::after { content: ""; position: absolute; inset: -8px; }
 .off button[aria-checked="true"] { background: var(--inv); }
-.off button i { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 13px; background: #ffffff; transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.off button i { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 13px; --goo: #ffffff; background: var(--goo); transition: transform 260ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.off button[data-goo] i { background: none; transition: none; }
 .off button[aria-checked="true"] i { transform: translateX(24px); }
 
 /* The real payment on its own clock. */

@@ -18,6 +18,7 @@ import { Setup } from "./setup";
 import { useWalk } from "./joins";
 import { FallingCoins } from "./falling-coins";
 import { SplitBar } from "./split-bar";
+import { Goo } from "./goo";
 import s from "./d4.module.css";
 import "./wipe.css";
 
@@ -553,7 +554,7 @@ function Header({ landing, dark, flip }: { landing?: boolean; dark: boolean; fli
         {own && !landing && sample && <Hint label="A sample account with example figures. Connect a wallet to see your own."><span className={s.sample}>Sample account</span></Hint>}
         {own && <InstallButton className={s.ghost} />}
         {header?.right !== null && <motion.button whileTap={PRESS} className={s.iconBtn} onClick={flip} aria-label={dark ? "Use the light theme" : "Use the dark theme"} title={dark ? "Light" : "Dark"}>{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</motion.button>}
-        {own ? <Connect theme={theme} className={s.connect}>Connect wallet</Connect> : header?.right}
+        {own ? <Connect theme={theme} className={s.connect}>{landing && <Goo />}Connect wallet</Connect> : header?.right}
       </div>
     </header>
   );

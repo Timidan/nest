@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, LinkSimple, SignOut, SlidersHorizontal } from "@phosphor-icons/react";
 import { basketFrom, mixGap, MixSheet, PnlCard, Seats, short, SiteFooter, TelegramSeat, ruleTargets, settleWait, type Holding, type Payment, type Prices, type RuleDraft, type Selling, type SellingAction, type Week } from "./account";
 import { LiveApp, LiveShell, liveTheme, Theme } from "./design/directions/d4";
+import { Goo } from "./design/directions/goo";
 import { OnePayment } from "./design/directions/one-payment";
 import { LiveNotice, LiveSheet, LiveSkeleton, pill, ui, useHtmlTheme } from "./design/directions/parts";
 import { AddMoneySheet, PayLinkSheet, SendSheet } from "./design/directions/money-sheets";
@@ -422,8 +423,8 @@ export function Home({ area }: { area: "landing" | "app" }) {
     setSigningIn(true);
     try { await enter(); } catch (e) { if (!(e instanceof Elsewhere)) toast(walletError(e)); } finally { setSigningIn(false); }
   };
-  const open = account || !ready ? <a className={ui.connect} href="/app" onClick={toApp}>Open app</a>
-    : <button className={ui.connect} onClick={connect} disabled={signingIn}>Connect wallet</button>;
+  const open = account || !ready ? <a className={ui.connect} href="/app" onClick={toApp}><Goo />Open app</a>
+    : <button className={ui.connect} onClick={connect} disabled={signingIn}><Goo />Connect wallet</button>;
   return (
     <TipProvider><Theme.Provider value={liveTheme(dark)}>
       <OnePayment dark={dark} onFlip={flip}

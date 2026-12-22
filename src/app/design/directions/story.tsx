@@ -10,6 +10,7 @@ import { INDEXES } from "@/lib/indexes";
 import { LIMITS } from "@/lib/rules";
 import { MARKET, short, usd, type Leg } from "./data";
 import { Backdrop, Landing, ModelCtx, Page, SAMPLE_MODEL, Theme, useFlip, useModel, type LiveModel } from "./d4";
+import { Goo } from "./goo";
 import { MARK } from "./marks";
 import { pill } from "./parts";
 import { PhoneTop } from "./phone-story";
@@ -189,8 +190,8 @@ export function Close() {
     <section className={s.close} aria-labelledby="st-close">
       <Mark className={s.closeMark} />
       <h2 id="st-close">That was a sample payment. Sign your own rule.</h2>
-      {cta ? <motion.button type="button" whileTap={{ scale: 0.97 }} className={`${d.pill} ${d.cta}`} onClick={cta.onClick} disabled={cta.busy}>{cta.label}</motion.button>
-        : <Connect theme={theme} className={`${d.pill} ${d.cta}`}>Connect wallet</Connect>}
+      {cta ? <motion.button type="button" whileTap={{ scale: 0.97 }} className={`${d.pill} ${d.cta}`} onClick={cta.onClick} disabled={cta.busy}><Goo />{cta.label}</motion.button>
+        : <Connect theme={theme} className={`${d.pill} ${d.cta}`}><Goo />Connect wallet</Connect>}
     </section>
   );
 }

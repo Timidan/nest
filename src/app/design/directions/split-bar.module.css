@@ -1,9 +1,14 @@
 .bar { position: relative; height: 56px; display: flex; align-items: center; }
 .track { display: flex; width: 100%; height: 36px; border-radius: 10px; overflow: hidden; }
 .track i { display: flex; align-items: center; flex-basis: 0; min-width: 0; height: 100%; border-radius: 3px; overflow: hidden; }
-.kept { background: var(--kept); }
+.track i:first-child { border-radius: 10px 3px 3px 10px; }
+.track i:last-child { border-radius: 3px 10px 10px 3px; }
+.track i { background: var(--goo); }
+.bar[data-goo] .track { overflow: visible; }
+.bar[data-goo] .track i { background: none; }
+.kept { --goo: var(--kept); }
 .kept img { margin-left: 9px; } /* a margin on the logo, not padding on the part: padding would move the seam */
-.leg { background: var(--inv); justify-content: center; }
+.leg { justify-content: center; }
 .track img { flex: none; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85); }
 .seam { position: absolute; left: 0; top: 4px; bottom: 4px; width: 8px; margin-left: -4px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--ink), 0 2px 6px rgb(var(--shade) / 0.25); pointer-events: none; z-index: 2; }
 .bar:has(.input:focus-visible) .seam { box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 4px var(--surface), 0 0 0 6px var(--kept); }

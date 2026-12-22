@@ -19,6 +19,7 @@
 .track button { position: relative; appearance: none; border: 0; min-width: 62px; height: 38px; padding: 0 12px; border-radius: max(3px, var(--in) - 3px); background: none; color: var(--ink2); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
 .track button::after { content: ""; position: absolute; inset: -3px 0; }
 .track button[aria-pressed="true"] { background: var(--tab-on); color: var(--ink); box-shadow: var(--pill-shadow); }
+.track[data-goo] button[aria-pressed="true"] { background: none; box-shadow: none; }
 .said { display: block; font-size: 14px; font-weight: 600; line-height: 1.45; font-variant-numeric: tabular-nums; }
 .said:empty { display: none; }
 .preview { justify-self: start; appearance: none; border: 0; height: 44px; padding: 0 16px; border-radius: var(--in); display: inline-flex; align-items: center; gap: 8px; background: var(--seg-track); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
@@ -88,6 +89,7 @@
   .indexes { gap: 12px; }
   .lines li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .close { margin-top: 72px; padding: 96px 14px 112px; }
+  .close > button { padding: 0 26px; }
   .seam { display: block; position: relative; height: 0; }
   .seamMark { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: auto; aspect-ratio: 1; transform: translateY(-50%); pointer-events: none; }
 }

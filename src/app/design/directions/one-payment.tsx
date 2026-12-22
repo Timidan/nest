@@ -6,6 +6,7 @@ import { useReducedMotion } from "motion/react";
 import { Play } from "@phosphor-icons/react";
 import { createStage, type Stage } from "./block";
 import { usd } from "./data";
+import { Goo } from "./goo";
 import { ModelCtx, Page, Picks, SAMPLE_MODEL, Theme, useFlip, type LiveModel } from "./d4";
 import { LIMITS } from "@/lib/rules";
 import { pill } from "./parts";
@@ -102,7 +103,7 @@ export function OnePayment({ depth = 1, liquid = true, dark: shown, onFlip, cta,
                 onPointerUp={drop} onPointerCancel={drop} />
               {liquid && <canvas ref={pool} className={s.pool} aria-hidden />}
               <div className={s.play}>
-                <button type="button" className={pill.quiet} onClick={() => stage.current?.play()} tabIndex={on < 0 ? 0 : -1}><Play size={14} weight="fill" aria-hidden /><b>Play the payment</b></button>
+                <button type="button" className={pill.quiet} onClick={() => stage.current?.play()} tabIndex={on < 0 ? 0 : -1}><Goo ink="--seg-track" /><Play size={14} weight="fill" aria-hidden /><b>Play the payment</b></button>
                 <span>{TAG}</span>
               </div>
             </div>
@@ -110,19 +111,19 @@ export function OnePayment({ depth = 1, liquid = true, dark: shown, onFlip, cta,
               <div className={s.line}>
                 <p className={s.pay}>If <PayInput value={rule.pay} onChange={rule.setPay} label="Payment to try, in dollars" className={d.tryInput} /> lands</p>
                 <div className={s.limit}><span id="op-limit">Most per week</span>
-                  <div className={st.track} role="group" aria-labelledby="op-limit">{LIMITS.map((n) => <button key={n} type="button" aria-pressed={rule.limit === n} onClick={() => rule.setLimit(n)}>{usd(n, 0)}</button>)}</div>
+                  <div className={st.track} role="group" aria-labelledby="op-limit"><Goo ink="--tab-on" parts="[aria-pressed=true]" flow />{LIMITS.map((n) => <button key={n} type="button" aria-pressed={rule.limit === n} onClick={() => rule.setLimit(n)}>{usd(n, 0)}</button>)}</div>
                 </div>
               </div>
               <div className={s.split}>
                 <span><span>Keep {rule.keep}%</span><span className={d.inv}>Invest {100 - rule.keep}%</span></span>
-                <SplitBar keep={rule.keep} setKeep={rule.setKeep} weights={rule.weights} label="Share of each payment kept as USDC"
+                <SplitBar jelly keep={rule.keep} setKeep={rule.setKeep} weights={rule.weights} label="Share of each payment kept as USDC"
                   input={{ onPointerDown: hold, onPointerUp: release, onPointerCancel: release, onBlur: release, onKeyUp: release, onKeyDown: (e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) hold(); } }} />
               </div>
               <Picks weights={rule.weights} toggle={rule.toggle} row={6} />
               <output className={s.said}>{said}{plan.capped && <small>The weekly limit holds back {fig(held(rule))}</small>}</output>
               <div className={s.start}>
-                {cta ? <button type="button" className={`${d.pill} ${d.cta}`} onClick={cta.onClick} disabled={cta.busy}>{cta.label}</button>
-                  : <Theme.Consumer>{(theme) => <Connect theme={theme} className={`${d.pill} ${d.cta}`}>Connect wallet</Connect>}</Theme.Consumer>}
+                {cta ? <button type="button" className={`${d.pill} ${d.cta}`} onClick={cta.onClick} disabled={cta.busy}><Goo />{cta.label}</button>
+                  : <Theme.Consumer>{(theme) => <Connect theme={theme} className={`${d.pill} ${d.cta}`}><Goo />Connect wallet</Connect>}</Theme.Consumer>}
                 <span>{cta?.note ?? "Sign in with a Base Account passkey. Nothing to install."}</span>
               </div>
             </section>

@@ -4,17 +4,18 @@
 // invested part is split by stock, each in its logo's colour at any setting; a piece too narrow for its logo shows only its
 // colour. A native range input sits on top, so keyboard, screen readers and touch work as on any slider.
 import { useLayoutEffect, useRef, useState, type InputHTMLAttributes } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useReducedMotion, type MotionStyle } from "motion/react";
 import { shares } from "./data";
+import { Goo } from "./goo";
 import { HUE } from "./marks";
 import { Logo } from "./shared";
 import s from "./split-bar.module.css";
 
 const MIN = 20, MAX = 95, SPRING = { type: "spring", stiffness: 520, damping: 34 } as const;
 
-type Props = { keep: number; setKeep: (n: number) => void; weights: Record<string, number>; label: string; input?: InputHTMLAttributes<HTMLInputElement> };
+type Props = { keep: number; setKeep: (n: number) => void; weights: Record<string, number>; label: string; jelly?: boolean; input?: InputHTMLAttributes<HTMLInputElement> };
 
-export function SplitBar({ keep, setKeep, weights, label, input }: Props) {
+export function SplitBar({ keep, setKeep, weights, label, jelly, input }: Props) {
   const still = !!useReducedMotion(), t = still ? { duration: 0 } : SPRING;
   const [held, setHeld] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -31,12 +32,13 @@ export function SplitBar({ keep, setKeep, weights, label, input }: Props) {
   const hold = (on: boolean) => setHeld(on);
   return (
     <div className={s.bar} ref={box}>
+      {jelly && <Goo parts={`.${s.track} > i`} />}
       <div className={s.track} aria-hidden>
         <motion.i className={s.kept} initial={false} animate={{ flexGrow: keep }} transition={t}><Logo t="USDC" size={18} /></motion.i>
         {legs.map((l) => {
           const room = ((w - G) * (100 - keep) * l.share) / 100 >= 28; // 28px: room for a logo
           return (
-            <motion.i key={l.t} className={s.leg} style={{ background: HUE[l.t] }} initial={false} animate={{ flexGrow: (100 - keep) * l.share, marginLeft: gap }} transition={t}>
+            <motion.i key={l.t} className={s.leg} style={{ "--goo": HUE[l.t] } as MotionStyle} initial={false} animate={{ flexGrow: (100 - keep) * l.share, marginLeft: gap }} transition={t}>
               <motion.span initial={false} animate={{ opacity: room ? 1 : 0, scale: room ? 1 : 0.6 }} transition={t}><Logo t={l.t} size={18} /></motion.span>
             </motion.i>
           );

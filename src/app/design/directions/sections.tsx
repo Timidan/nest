@@ -12,6 +12,7 @@ import { MARKET, short, usd } from "./data";
 import { pill } from "./parts";
 import { createGuard, createMixes, type Attempt } from "./scenes";
 import { Hint, Logo, nameOf, Seg, type RuleState } from "./shared";
+import { Goo } from "./goo";
 import { SOLID } from "./liquid";
 import { BOUGHT, fig, ordered, Out, PAID, TAG, TEAM, useFollow } from "./story";
 import st from "./story.module.css";
@@ -76,7 +77,7 @@ export function Guarded({ rule, liquid, look }: { rule: RuleState; liquid: boole
       <div className={s.guardStage} ref={view.box}>
         <Pools floor={view.floor} pool={view.pool} onPointerMove={(e) => view.scene.current?.touch(...spot(e))} onPointerDown={(e) => view.scene.current?.touch(...spot(e), true)} />
         <div className={s.off}>
-          <button type="button" role="switch" aria-checked={on} aria-labelledby="sc-auto" onClick={() => setOn(!on)}><i /></button>
+          <button type="button" role="switch" aria-checked={on} aria-labelledby="sc-auto" onClick={() => setOn(!on)}><Goo parts="i" flow /><i /></button>
           <p><b id="sc-auto">Try auto-invest</b> {on ? "On. It takes one signature, and turns off any time, free." : `Off. All ${fig(rule.pay)} would stay as USDC.`}</p>
         </div>
       </div>
@@ -137,7 +138,7 @@ export function Mixes({ rule, liquid, look }: { rule: RuleState; liquid: boolean
   return (
     <section className={`${st.part} ${s.mixes}`} id="stocks" aria-labelledby="sc-mixes">
       <h2 id="sc-mixes" className={s.big}>Or follow a ready mix.</h2>
-      {narrow && <Seg label="Index" value={one} onChange={choose} options={MIXES.map((m) => [m.id, m.name] as const)} className={s.tabs} />}
+      {narrow && <Seg label="Index" value={one} onChange={choose} options={MIXES.map((m) => [m.id, m.name] as const)} className={s.tabs}><Goo ink="--seg-on" parts="[aria-pressed=true]" flow /></Seg>}
       <div className={s.mixStage} ref={view.box}>
         <Pools floor={view.floor} pool={view.pool} onPointerMove={(e) => { const at = spot(e); view.scene.current?.touch(...at); if (e.pointerType === "mouse") setOpen(view.scene.current?.over(at[0]) ?? null); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setOpen(null); }}
           onClick={(e) => { if (!narrow && matchMedia("(hover: hover)").matches) return; const b = e.currentTarget.getBoundingClientRect(), id = view.scene.current?.over(e.clientX - b.left) ?? null; setOpen((o) => (o === id ? null : id)); }} />
@@ -147,7 +148,7 @@ export function Mixes({ rule, liquid, look }: { rule: RuleState; liquid: boolean
           <li key={m.id} onPointerEnter={(e) => { if (e.pointerType === "mouse") setOpen(m.id); }} onPointerLeave={(e) => { if (e.pointerType === "mouse") setOpen(null); }} onFocus={() => setOpen(m.id)} onBlur={() => setOpen(null)}>
             <h3>{m.name}</h3>
             <p><span aria-hidden>{m.tickers.map((t) => <Logo key={t} t={t} size={26} />)}</span><span className={st.hidden}>{m.members.map((x) => x.name).join(", ")}, in equal parts</span></p>
-            <a className={pill.quiet} href={`/?basket=${m.tickers.map((t) => `${t}:5`).join(",")}#rule`} onClick={(e) => follow(e, m.tickers)}>Follow<span className={st.hidden}> {m.name}</span></a>
+            <a className={pill.quiet} href={`/?basket=${m.tickers.map((t) => `${t}:5`).join(",")}#rule`} onClick={(e) => follow(e, m.tickers)}><Goo ink="--seg-track" />Follow<span className={st.hidden}> {m.name}</span></a>
           </li>
         ))}
       </ul>
