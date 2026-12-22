@@ -1,15 +1,17 @@
 "use client";
 
 import {
-  useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode,
+  useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode,
 } from "react";
 import { Drawer } from "@base-ui/react/drawer";
 import NumberFlow from "@number-flow/react";
 import {
-  Backspace, Check, Copy, ShareNetwork, Trash, X,
+  Backspace, Check, Copy, PencilSimple, ShareNetwork, Trash, X,
 } from "@phosphor-icons/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { renderSVG } from "uqr";
+import { nameProblem, tidyName } from "@/lib/payname";
+import { toast, walletError } from "../../ui";
 import { ROWS, SAMPLE, short, usd } from "./data";
 import { Hint, PayInput, Seg } from "./shared";
 import { LiveNotice, pill } from "./parts";
@@ -38,6 +40,7 @@ export type LinkReal = {
   mode: "public" | "private"; onMode: (m: "public" | "private") => void;
   privateLinks?: ReactNode; // absent: no private links for this account
   off?: ReactNode; // shown in place of the link while the rule is off
+  name: string; onName: (name: string) => Promise<string>; // the name on the public link, "" for none; the wallet signs a change, and what it did comes back in words
 };
 
 const available = ROWS[0].cashAfter;
@@ -773,6 +776,41 @@ export function PayLinkSheet(props: Props & { real?: LinkReal }) {
   );
 }
 
+/** The name a public pay link shows: one row until it is being changed. Emptied and saved, it is taken off. */
+function LinkName({ name, onName }: Pick<LinkReal, "name" | "onName">) {
+  const [text, setText] = useState<string | null>(null), [problem, setProblem] = useState(""), [busy, setBusy] = useState(false); // text: null while it is only shown
+  const edited = useRef(false); // after a change, the keyboard goes back to the row it came from
+  if (text === null) return (
+    <div className={`${s.line} ${s.named}`}>
+      Your name
+      <button type="button" className={pill.quiet} autoFocus={edited.current} aria-label={name ? `Change your name, ${name}` : "Add your name"} onClick={() => { edited.current = true; setText(name); }}>
+        {name ? <><span>{name}</span><PencilSimple size={16} aria-hidden /></> : "Add"}
+      </button>
+    </div>
+  );
+  const next = tidyName(text), same = next === name;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const wrong = (!same && next && nameProblem(next)) || "";
+    setProblem(wrong);
+    if (wrong || busy) return;
+    if (same) return setText(null);
+    setBusy(true);
+    try { toast(await onName(next)); setText(null); } catch (e) { toast(walletError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <form className={s.name} onSubmit={save} noValidate>
+      <label htmlFor="link-name">Your name</label>
+      <div className={s.line}>
+        <input id="link-name" autoFocus value={text} maxLength={40} autoComplete="organization" enterKeyHint="done" disabled={busy} aria-invalid={!!problem} aria-describedby="link-name-note"
+          onChange={(e) => { setText(e.target.value); setProblem(""); }} />
+        <button type="submit" className={pill.quiet} disabled={busy}>{busy ? "Sign…" : same ? "Cancel" : next ? "Save" : "Remove"}</button>
+      </div>
+      <p id="link-name-note" className={problem ? s.error : undefined} role="status">{problem || "Anyone can see it beside your wallet address."}</p>
+    </form>
+  );
+}
+
 // This runs inside Drawer.Portal. The gallery receives its own demo links.
 function LinkContent({ open, onClose, links, remove, real }: Props & {
   links: string[];
@@ -831,6 +869,7 @@ function LinkContent({ open, onClose, links, remove, real }: Props & {
           {(real.off || real.privateLinks) && (
             <div className={s.fields}>
               {real.off ?? <Visibility value={real.mode} change={real.onMode} address={real.address} />}
+              {real.off && real.name && <LinkName name={real.name} onName={real.onName} /> /* a link already sent keeps working, so its name can still be changed */}
             </div>
           )}
           {!real.off && (
@@ -842,6 +881,7 @@ function LinkContent({ open, onClose, links, remove, real }: Props & {
                   </motion.div>
                 ) : (
                   <motion.div key="public" className={`${s.fields} ${s.open}`} {...side(-40)}>
+                    <LinkName name={real.name} onName={real.onName} />
                     <div className={s.line}>
                       Amount (optional)
                       {field}

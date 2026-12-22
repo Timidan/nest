@@ -531,7 +531,8 @@ export function RuleSheet({ open, onClose, theme, fresh: asked, real }: {
                         className={s.other}
                         label="Most per week, in whole dollars"
                         value={limit}
-                        onChange={n => setLimit(Math.round(n))}
+                        whole
+                        onChange={n => setLimit(Math.floor(n))}
                       />
                     )}
                   </>

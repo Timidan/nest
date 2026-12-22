@@ -1,27 +1,34 @@
-/* The pay page: the request on the left, the payment itself on the right. On a phone the payment sits between the amount
-   and the way to pay. */
+/* The pay page: what to pay on the left, the payment itself on the right. On a phone the payment sits between the amount
+   and the button. */
 .wide { display: contents; --page: min(100% - clamp(0px, 6vw, 144px), 1720px); }
 .main { flex: 1; width: 100%; max-width: var(--page); margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 88px); align-items: center; }
 .main:focus { outline: none; }
 .ask { display: grid; gap: clamp(16px, 2.6svh, 28px); align-content: center; max-width: 620px; --in: 12px; }
-.title { display: grid; gap: 10px; font-weight: 750; letter-spacing: -0.045em; }
-.who { display: flex; align-items: center; gap: 12px; font-size: clamp(20px, 1.7vw, 28px); font-weight: 650; letter-spacing: -0.02em; }
-.who i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--art-inv); color: var(--gain); font-size: 15px; font-style: normal; font-weight: 700; letter-spacing: -0.01em; }
-.figure.figure { justify-self: start; font-size: clamp(56px, 7.4vw, 132px); line-height: 1; font-weight: 750; font-variant-numeric: proportional-nums; }
-.where { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; font-size: 16px; font-weight: 600; }
-.where span { flex-basis: 100%; font-size: 14px; font-weight: 500; color: var(--ink2); }
-.ways { justify-self: start; --seg-r: 12px; }
-.ways button { min-height: 42px; padding: 0 16px; font-size: 14.5px; font-weight: 600; }
+.title { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-weight: 750; letter-spacing: -0.045em; }
+.who { overflow-wrap: anywhere; font-size: clamp(22px, 1.8vw, 30px); font-weight: 650; letter-spacing: -0.02em; }
+.figure.figure { justify-self: start; font-size: min(clamp(56px, 7.4vw, 132px), 100cqi / var(--n) / 0.56); line-height: 1; font-weight: 750; font-variant-numeric: proportional-nums; } /* a long amount keeps to its line */
+.figure input:focus-visible { outline: none; } /* its line shows the focus */
+.unit { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+.how { display: grid; gap: inherit; align-content: start; min-height: 244px; } /* as tall as the button with the address, so paying moves nothing */
 .pay { display: grid; gap: 10px; max-width: 440px; font-size: 14px; color: var(--ink2); }
-.other { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px 20px; align-items: center; max-width: 520px; }
-.other > :nth-child(n + 3) { grid-column: 1 / -1; }
-.other > div { display: grid; gap: 12px; justify-items: start; }
-.qr { display: block; width: 148px; height: 148px; border-radius: 6px; }
-.address { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; user-select: all; }
-.wait { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 650; color: var(--pending); font-variant-numeric: tabular-nums; }
-.wait button { appearance: none; border: 0; padding: 10px 0; background: none; color: var(--ink2); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.done { display: flex; align-items: center; align-content: start; flex-wrap: wrap; gap: 14px 24px; min-height: 162px; } /* as tall as the way to pay it replaces, so nothing above it moves */
-.done p { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; color: var(--gain); }
+.go { width: 100%; }
+.go:active:not(:disabled, [data-loading="true"]) { transform: scale(0.98); }
+.go:disabled:not([data-loading="true"]) { background: var(--seg-track); color: var(--ink3); box-shadow: none; cursor: default; }
+.go[data-loading="true"] { cursor: progress; }
+.base { flex: none; width: 16px; height: 16px; border-radius: 22%; background: currentColor; } /* Base's square, in the button's own colour */
+.spin { flex: none; }
+@media (prefers-reduced-motion: no-preference) { .spin { animation: spin 900ms linear infinite; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.redo { appearance: none; border: 0; padding: 12px 0; margin: -12px 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.other { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 20px; align-items: center; max-width: 520px; font-size: 14px; color: var(--ink2); }
+.other > div { display: grid; gap: 10px; justify-items: start; }
+.qr { display: block; width: 132px; height: 132px; border-radius: 6px; }
+.address { font-size: 15px; line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; user-select: all; }
+.wait, .came { text-wrap: balance; font-size: 16px; font-weight: 650; color: var(--pending); font-variant-numeric: tabular-nums; }
+.came { display: flex; align-items: center; gap: 8px; color: var(--gain); }
+.came svg { flex: none; }
+.done { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; min-height: 48px; }
+.done .came { font-size: 20px; font-weight: 700; }
 .stage { height: min(72svh, 760px); min-width: 0; margin-right: calc(-1 * clamp(0px, 2vw, 40px)); }
 .stage { position: relative; }
 .stage canvas { display: block; width: 100%; height: 100%; }
@@ -29,19 +36,25 @@
 .sample { width: 100%; max-width: var(--page); margin: 0 auto; padding: 16px 24px 24px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; color: var(--ink2); --in: 10px; }
 .sample button { font-size: 13.5px; }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .wide { --page: 100%; }
-  .main { flex: none; display: flex; flex-direction: column; align-items: stretch; padding: 14px 16px 0; }
-  .ask { display: contents; }
+  .main { flex: none; display: flex; flex-direction: column; align-items: stretch; max-width: 560px; padding: 14px 16px 0; }
+  .ask, .how { display: contents; }
   .title { order: 1; justify-items: center; text-align: center; gap: 8px; }
-  .where { order: 2; justify-content: center; text-align: center; margin-top: 8px !important; }
-  .figure.figure { justify-self: center; font-size: clamp(50px, 16vw, 68px); }
+  .unit { order: 2; justify-content: center; margin-top: 8px !important; }
+  .figure.figure { justify-self: center; font-size: min(clamp(50px, 16vw, 68px), 100cqi / var(--n) / 0.56); }
   .stage { order: 3; height: 230px; margin: 4px -16px 8px; }
-  .ways { order: 4; display: grid; grid-template-columns: auto minmax(0, 1fr); }
-  .ways button { padding: 0 12px; }
-  .pay, .other, .done { order: 5; margin-top: 14px; max-width: none; }
-  .pay { text-align: center; }
-  .done { justify-content: center; min-height: 0; }
-  .other { grid-template-columns: 116px minmax(0, 1fr); } .qr { width: 116px; height: 116px; } .address { font-size: 14px; }
+  .pay, .other, .done { order: 4; margin-top: 14px; max-width: none; }
+  .pay, .done { text-align: center; }
+  .pay .came { justify-content: center; }
+  .done { flex-direction: column; }
   .sample { padding: 24px 16px; }
 }
+@media (max-width: 560px) { /* a phone cannot scan its own screen */
+  .other { display: block; margin-top: 22px; }
+  .other > div { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; }
+  .other > div > :first-child, .other > div > :nth-child(n + 4) { grid-column: 1 / -1; }
+  .qr { display: none; }
+}
+@media (max-width: 370px) { .address { font-size: 13.5px; } }
+@media (max-width: 345px) { .other > div { grid-template-columns: minmax(0, 1fr); } } /* the address keeps to two lines */

@@ -164,7 +164,7 @@
 .file:focus-within { outline: 2px solid var(--action); outline-offset: 2px; }
 
 /* ── Footer ───────────────────────────────────────────────────────────── */
-.site { width: 100%; max-width: 1228px; margin: 0 auto; padding: 28px 24px 32px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 28px; font-size: 13px; line-height: 1.5; color: var(--ink3, var(--muted)); text-align: left; }
+.site { width: 100%; max-width: var(--page, 1228px); margin: 0 auto; padding: 28px 24px 32px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px 28px; font-size: 13px; line-height: 1.5; color: var(--ink3, var(--muted)); text-align: left; }
 .site p { margin: 0; max-width: 72ch; }
 .site nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .site a { min-height: 44px; display: inline-flex; align-items: center; color: var(--ink2, var(--ink)); font-weight: 500; text-underline-offset: 3px; }

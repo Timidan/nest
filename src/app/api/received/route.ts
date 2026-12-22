@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 // addresses that have a pay page (a Nest account or a private link), so this is not a log search for any address.
 export const dynamic = "force-dynamic";
 const MAX_BLOCKS = 432_000n; // a day of Base blocks at 200 ms: a page left open longer starts counting from a day ago
+const CHUNK = 50_000n; // the most the RPC searches at once, reached by a page left open for under three hours
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
@@ -21,6 +22,10 @@ export async function GET(req: Request) {
   let from = BigInt(q.get("from")!) + 1n;
   if (from < block - MAX_BLOCKS) from = block - MAX_BLOCKS;
   if (from > block) return NextResponse.json({ block: block.toString(), received: 0 });
-  const logs = await publicClient.getContractEvents({ address: USDC, abi: erc20Abi, eventName: "Transfer", args: { to: to as Hex }, fromBlock: from, toBlock: block });
-  return NextResponse.json({ block: block.toString(), received: logs.reduce((s, l) => s + Number(l.args.value ?? 0n), 0) });
+  let received = 0;
+  for (; from <= block; from += CHUNK) {
+    const logs = await publicClient.getContractEvents({ address: USDC, abi: erc20Abi, eventName: "Transfer", args: { to: to as Hex }, fromBlock: from, toBlock: from + CHUNK - 1n < block ? from + CHUNK - 1n : block });
+    for (const l of logs) received += Number(l.args.value ?? 0n);
+  }
+  return NextResponse.json({ block: block.toString(), received });
 }

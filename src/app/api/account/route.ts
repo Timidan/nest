@@ -183,6 +183,7 @@ export async function GET(req: Request) {
     usdc,
     week,
     canJoin: mayJoin(address),
+    payName: (db.prepare("SELECT name FROM names WHERE account = ?").get(address) as { name: string } | undefined)?.name ?? "", // on its public pay link
     periods: { month: period("This month", monthStart), all: period("All time", 0) },
   };
   accountCache.set(address, { at: Date.now(), body });

@@ -52,7 +52,7 @@ export type LiveModel = {
   /** The landing's main button in the real app: what it says and does, and the line beside it. */
   cta?: { label: string; onClick: () => void; busy?: boolean; note?: React.ReactNode };
   slots?: { notices?: React.ReactNode; afterRule?: React.ReactNode; stocks?: React.ReactNode; emptyPay?: React.ReactNode; emptyActivity?: React.ReactNode; emptyStocks?: React.ReactNode };
-  header?: { right?: React.ReactNode; nav?: React.ReactNode };
+  header?: { right?: React.ReactNode; nav?: React.ReactNode }; // right: null leaves the mark alone, for a page with one job
 };
 const samplePrice = (t: string) => MARKET.find((m) => m.t === t)?.price ?? 0;
 /** The sample account at rest, after its latest payment: holdings and the week's figure include that payment's buys.
@@ -532,8 +532,11 @@ type Tab = (typeof TABS)[number][0];
 function HeaderBrand({ dark }: { dark: boolean }) {
   const [play, setPlay] = useState(0);
   useEffect(() => {
-    if (sessionStorage.getItem("nest.opening") && !location.search.includes("opening")) return;
-    sessionStorage.setItem("nest.opening", "1"); setPlay(1);
+    try {
+      if (sessionStorage.getItem("nest.opening") && !location.search.includes("opening")) return;
+      sessionStorage.setItem("nest.opening", "1");
+    } catch { /* the browser blocks storage: it plays on every page */ }
+    setPlay(1);
   }, []);
   return <LockupOpening accent height={22} tone={dark ? "onDark" : "colour"} play={play} />;
 }
@@ -549,7 +552,7 @@ function Header({ landing, dark, flip }: { landing?: boolean; dark: boolean; fli
       <div className={s.headerRight}>
         {own && !landing && sample && <Hint label="A sample account with example figures. Connect a wallet to see your own."><span className={s.sample}>Sample account</span></Hint>}
         {own && <InstallButton className={s.ghost} />}
-        <motion.button whileTap={PRESS} className={s.iconBtn} onClick={flip} aria-label={dark ? "Use the light theme" : "Use the dark theme"} title={dark ? "Light" : "Dark"}>{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</motion.button>
+        {header?.right !== null && <motion.button whileTap={PRESS} className={s.iconBtn} onClick={flip} aria-label={dark ? "Use the light theme" : "Use the dark theme"} title={dark ? "Light" : "Dark"}>{dark ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}</motion.button>}
         {own ? <Connect theme={theme} className={s.connect}>Connect wallet</Connect> : header?.right}
       </div>
     </header>
@@ -821,11 +824,11 @@ export function LiveApp({ model, dark, onFlip }: { model: LiveModel; dark?: bool
 }
 
 /** The same page frame (theme, backdrop, header) around something else: the setup steps, or an account still loading. */
-export function LiveShell({ dark, onFlip, header, foot, children }: { dark: boolean; onFlip: (e: React.MouseEvent) => void; header?: LiveModel["header"]; foot?: React.ReactNode; children: React.ReactNode }) {
+export function LiveShell({ dark, onFlip, header, foot, ground, children }: { dark: boolean; onFlip: (e: React.MouseEvent) => void; header?: LiveModel["header"]; foot?: React.ReactNode; ground?: "lines" | "plain"; children: React.ReactNode }) {
   const model: LiveModel = { sample: false, rows: [], holdings: [], price: () => 0, cash: 0, rule: null, used: 0, gain: null, header, foot };
   return (
     <ModelCtx.Provider value={model}>
-      <Page dark={dark} flip={onFlip} foot={false} live>{children}</Page>
+      <Page dark={dark} flip={onFlip} foot={false} ground={ground} live>{children}</Page>
     </ModelCtx.Provider>
   );
 }

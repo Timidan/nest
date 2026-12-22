@@ -25,13 +25,15 @@ export function Toaster() {
   );
 }
 
-/** Copy text and confirm it with a toast. */
-export async function copy(text: string, what: string) {
+/** Copy text and confirm it with a toast, unless the button pressed says so itself (`quiet`). */
+export async function copy(text: string, what: string, quiet = false) {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`${what} copied`);
+    if (!quiet) toast(`${what} copied`);
+    return true;
   } catch {
     toast(`Unable to copy the ${what.toLowerCase()}. Select it and copy it by hand.`);
+    return false;
   }
 }
 
@@ -103,3 +105,20 @@ export function walletError(e: unknown): string {
   const code = (e as { code?: number } | null)?.code, text = e instanceof Error ? e.message : "";
   return code === 4001 || /reject|denied|cancel|closed/i.test(text) ? "Cancelled. Nothing changed." : "Your wallet did not answer. Try again.";
 }
+
+// In-app browsers (X, Telegram, Instagram, Facebook…) cannot open Base Account's passkey window, so a wallet cannot
+// connect there. Nest says so and opens the same page in the phone's own browser instead.
+export const inApp = () => {
+  const ua = navigator.userAgent;
+  if (/CoinbaseWallet|CoinbaseBrowser|BaseApp|\bBase\//i.test(ua) || "ethereum" in window) return false; // a wallet's own browser connects fine
+  return /\bwv\b|Twitter|FBA[NV]|Instagram|Telegram|Line\/|LinkedInApp|TikTok|musical_ly/i.test(ua);
+};
+export const openOutside = async () => {
+  const ua = navigator.userAgent, page = `${location.host}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`;
+  await copy(`https://${page}`, "Link"); // if the phone refuses the hand-off, the link is ready to paste
+  // Android: name Chrome itself; in-app browsers often find no handler for a bare https intent.
+  location.href = /Android/i.test(ua) ? `intent://${page}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end`
+    : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
+};
+/** The phone's own browser, by name. */
+export const phoneBrowser = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Safari" : /Android/i.test(navigator.userAgent) ? "Chrome" : null;

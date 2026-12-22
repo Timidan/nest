@@ -38,9 +38,9 @@ export function useHtmlTheme() {
 }
 
 /** A plain page (terms, a pay link, offline, not found) in the approved frame: backdrop, header, theme and foot. */
-export function LiveFrame({ header, foot, children }: { header?: LiveModel["header"]; foot?: ReactNode; children: ReactNode }) {
+export function LiveFrame({ header, foot, ground, children }: { header?: LiveModel["header"]; foot?: ReactNode; ground?: "lines" | "plain"; children: ReactNode }) {
   const { dark, flip } = useHtmlTheme();
-  return <LiveShell dark={dark} onFlip={flip} header={header ?? { right: <></>, nav: <></> }} foot={foot}>{children}</LiveShell>;
+  return <LiveShell dark={dark} onFlip={flip} header={header ?? { right: <></>, nav: <></> }} foot={foot} ground={ground}>{children}</LiveShell>;
 }
 
 /** A sheet in the approved style: grab handle on phones, title, round close, a scrolling body and an optional fixed foot

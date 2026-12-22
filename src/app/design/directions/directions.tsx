@@ -6,7 +6,7 @@ import { D2 } from "./d2";
 import { D3 } from "./d3";
 import { D4 } from "./d4";
 import { OnePayment } from "./one-payment";
-import { PayRequest } from "./pay-request";
+import { PaySample } from "./pay-sample";
 import { Story } from "./story";
 import { Hints, Seg } from "./shared";
 import { BrandPortal } from "./system";
@@ -63,7 +63,7 @@ export function Directions() {
       )}
       <div style={{ display: "contents", "--bar-h": bare ? "0px" : "44px" } as React.CSSProperties}>
         {dir === "B" && <BrandPortal />}
-        {dir === "0" && (view === "block" ? <OnePayment key={stuff} depth={depth} liquid={stuff === "liquid"} /> : view === "pay" ? <PayRequest key={stuff} depth={depth} liquid={stuff === "liquid"} /> : view === "story" ? <Story depth={depth} phone={phone} /> : <D4 view={view} depth={depth} tint="blue" ground="lines" onView={setView} payer={payer} />)}
+        {dir === "0" && (view === "block" ? <OnePayment key={stuff} depth={depth} liquid={stuff === "liquid"} /> : view === "pay" ? <PaySample key={stuff} depth={depth} liquid={stuff === "liquid"} /> : view === "story" ? <Story depth={depth} phone={phone} /> : <D4 view={view} depth={depth} tint="blue" ground="lines" onView={setView} payer={payer} />)}
         {dir === "1" && <D1 view={flat} />}
         {dir === "2" && <D2 view={flat} />}
         {dir === "3" && <D3 view={flat} />}

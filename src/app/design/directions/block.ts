@@ -120,13 +120,19 @@ export const css = ([r, g, b]: Rgb, a = 1) => `rgb(${r | 0} ${g | 0} ${b | 0} / 
 
 /** The painter: a canvas, its view, and the few things that can be put on the floor. */
 export function painter(canvas: HTMLCanvasElement) {
-  const ctx = canvas.getContext("2d")!, cam: Cam = { k: 1, x: 0, y: 0 }, pics = new Map<string, HTMLImageElement>();
+  const ctx = canvas.getContext("2d"), cam: Cam = { k: 1, x: 0, y: 0 }, pics = new Map<string, HTMLImageElement>();
+  if (!ctx) throw new Error("No canvas to draw on"); // a phone short of memory can refuse one
   let dpr = 1, w = 0, h = 0, font = "sans-serif", onPic = () => {}, ink: Record<string, Rgb> = {};
   const at = (u: number, v: number, z = 0): Pt => { const [x, y] = seen(u, v, z); return [cam.x + x * cam.k, cam.y + y * cam.k]; };
   const trace = (p: Pt[], z: number) => { ctx.beginPath(); p.forEach(([u, v], i) => { const [x, y] = at(u, v, z); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.closePath(); };
   /** Draws flat on a face: (0, 0) is the point given, one unit is one of the block's. */
   const lie = (u: number, v: number, z: number, draw: () => void) => { const [x, y] = at(u, v, z), k = cam.k * dpr; ctx.save(); ctx.setTransform(COS * k, -SIN * FLAT * k, SIN * k, COS * FLAT * k, x * dpr, y * dpr); draw(); ctx.restore(); };
-  const write = (text: string, size: number, color: string, weight = 700) => { ctx.font = `${weight} ${size}px ${font}`; ctx.letterSpacing = `${-0.03 * size}px`; ctx.fillStyle = color; ctx.fillText(text, 0, 0); };
+  /** Text where `lie` has put the pen; `most` cuts it to that length. */
+  const write = (text: string, size: number, color: string, weight = 700, most = 0) => {
+    ctx.font = `${weight} ${size}px ${font}`; ctx.letterSpacing = `${-0.03 * size}px`; ctx.fillStyle = color;
+    if (most && ctx.measureText(text).width > most) { const all = [...text]; while (all.length && ctx.measureText(`${all.join("")}…`).width > most) all.pop(); text = `${all.join("").trimEnd()}…`; }
+    ctx.fillText(text, 0, 0);
+  };
   const pic = (t: string) => {
     let img = pics.get(t);
     if (!img) { img = new Image(); img.src = `/tokens/${t}.png`; img.onload = () => onPic(); pics.set(t, img); }
@@ -412,7 +418,7 @@ export function createSend(canvas: HTMLCanvasElement, pool?: HTMLCanvasElement |
     p.clear();
     [0, 1].forEach((i) => {
       p.flat(move(BLOCK, i * APART, 0), css(blend(ink["seg-track"], ink[i ? "art-inv" : "art-kept"], i ? done : 1 - done)));
-      p.lie(i * APART + 1, S + 5 + line, 0, () => p.write(names[i], line, css(ink[(i ? done > 0.5 : done <= 0.5) ? "ink" : "ink2"]), 650));
+      p.lie(i * APART + 1, S + 5 + line, 0, () => p.write(names[i], line, css(ink[(i ? done > 0.5 : done <= 0.5) ? "ink" : "ink2"]), 650, S + 6));
     });
     if (liquid?.ready()) {
       const usdc = p.pic("USDC");

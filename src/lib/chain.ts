@@ -127,6 +127,9 @@ const TEAM = new Set((process.env.TEAM_ACCOUNTS ?? "").toLowerCase().split(",").
 export const isTeam = (account: string) => TEAM.has(account.toLowerCase());
 export const mayJoin = (account: string) => process.env.SIGNUPS !== "team" || isTeam(account);
 
+/** What the user signs to put a name on their public pay link, or to take it off (an empty name). Free, like the others. */
+export const nameMessage = (account: string, name: string, signedAt: string) => `${name ? `Show the name "${name}" on` : "Remove the name from"} my Nest pay link\nWallet ${account.toLowerCase()}\nSigned ${signedAt}`;
+
 /** What the user signs to turn their rule off. Signing is free: it proves the account asked, and the operator relays the revoke. */
 export const offMessage = (account: string, hash: string, signedAt: string) => `Turn off Nest for ${account.toLowerCase()}\nPermission ${hash}\nSigned ${signedAt}`;
 

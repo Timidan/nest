@@ -11,7 +11,7 @@ export default function Terms() {
     <Plain open read>
       <header className={p.head}>
         <h1>Terms and privacy</h1>
-        <p>Last changed 9 December 2026.</p>
+        <p>Last changed 22 December 2026.</p>
       </header>
       <div className={`${d.card} ${p.doc}`}>
 
@@ -49,10 +49,10 @@ export default function Terms() {
 
         <section aria-labelledby="t-privacy">
           <h2 id="t-privacy">What Nest stores</h2>
-          <p>Nest does not ask for your name, email or phone number, and it sets no tracking cookies. Cloudflare, which serves the site, counts page visits for us without cookies (Cloudflare Web Analytics); Nest keeps no analytics of its own.</p>
-          <p>For each account Nest keeps: your wallet address, the country your connection came from when you turned your rule on (used only to refuse US visitors), the time of your not-a-US-person statement, your rule, the permission you signed, the USDC payments that landed in your wallet with the address that sent them, and the buys and rebalances made for you. If you allow selling: the sell limits you signed. If you connect Telegram: the id of that chat, and which messages it was sent; disconnecting, or /stop in the chat, removes the chat id. For a private pay link: its payment address and a sealed copy of your wallet address and the link&apos;s secret, which only Nest&apos;s payout worker can open. For a sign-up gift claimed during the December 2026 giveaway, which has ended: which gift went to which wallet or private link, the Telegram chat that claimed it, and a salted one-way hash of the connection it came from.</p>
+          <p>Nest does not need your name, email or phone number, and it sets no tracking cookies. Cloudflare, which serves the site, counts page visits for us without cookies (Cloudflare Web Analytics); Nest keeps no analytics of its own.</p>
+          <p>For each account Nest keeps: your wallet address, the country your connection came from when you turned your rule on (used only to refuse US visitors), the time of your not-a-US-person statement, your rule, the permission you signed, the USDC payments that landed in your wallet with the address that sent them, and the buys and rebalances made for you. If you allow selling: the sell limits you signed. If you connect Telegram: the id of that chat, and which messages it was sent; disconnecting, or /stop in the chat, removes the chat id. If you put a name on your public pay link: that name, which Nest does not check, shown to anyone who opens the link or looks up your wallet address on Nest, until you remove it in the same place. For a private pay link: its payment address and a sealed copy of your wallet address and the link&apos;s secret, which only Nest&apos;s payout worker can open. For a sign-up gift claimed during the December 2026 giveaway, which has ended: which gift went to which wallet or private link, the Telegram chat that claimed it, and a salted one-way hash of the connection it came from.</p>
           <p>Your browser remembers which wallet you signed in with, so you stay signed in on that device. Signing out clears it.</p>
-          <p>Payments and buys are public on Base, as every transaction there is. The <a href="/#usage">home page</a> lists recent buys with a shortened wallet address and a link to the transaction.</p>
+          <p>Payments and buys are public on Base, as every transaction there is. Nest also publishes recent buys at <a href="/api/pulse">/api/pulse</a>, each with a shortened wallet address and its transaction.</p>
           <p>Your passkey is handled by your device and by Base Account. Nest never sees it.</p>
         </section>
       </div>

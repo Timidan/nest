@@ -31,6 +31,11 @@
   max-height: 680px;
 }
 
+/* A pay link shows who asks, how much and its QR code at once. */
+.sheet.sheet:has(.swap) {
+  max-height: none;
+}
+
 .scroll {
   overflow-x: hidden;
 }
@@ -215,6 +220,11 @@
   width: min(216px, 100%);
 }
 
+/* As large as the window leaves room for: whole above the footer from 745px tall. */
+.open .qr {
+  width: clamp(150px, 50dvh - 207px, 216px);
+}
+
 .qr svg {
   width: 100%;
   display: block;
@@ -299,6 +309,42 @@
   font: inherit;
   color: inherit;
   font-size: 16px;
+}
+
+.named {
+  white-space: nowrap;
+}
+
+.named > button {
+  min-width: 0;
+}
+
+.named > button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.name {
+  display: grid;
+  gap: 8px;
+}
+
+.name .line > input {
+  flex: 1;
+}
+
+.name .line > button {
+  flex: none;
+  min-height: 50px;
+}
+
+.name p {
+  font-size: 14px;
+  color: var(--ink2);
+}
+
+.name p.error {
+  color: var(--loss);
 }
 
 .fields .pay {

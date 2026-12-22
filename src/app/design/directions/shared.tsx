@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { X } from "@phosphor-icons/react";
+import { amountIn } from "@/lib/amount";
 import { MARKET, RULE, split } from "./data";
 import { LOCKUP_BOX, LOCKUP_W, MARK, WORD } from "./marks";
 import s from "./shared.module.css";
@@ -79,15 +80,17 @@ export function useRule(left: number = RULE.limit, init?: { keep: number; weight
 }
 export type RuleState = ReturnType<typeof useRule>;
 
-/** A dollar field that keeps what was typed and reports a number. */
-export function PayInput({ value, onChange, className, label }: { value: number; onChange: (n: number) => void; className?: string; label: string }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => { if (Number(text.replace(/[^0-9.]/g, "")) !== value) setText(String(value)); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+/** An amount of dollars and cents, typed in place. What cannot be read as one, or is over a million, does not go in.
+ * `whole` is for a box that takes dollars only: a comma can only mark thousands there, so it is left out. */
+export function PayInput({ value, onChange, className, label, whole }: { value: number; onChange: (n: number) => void; className?: string; label: string; whole?: boolean }) {
+  const [text, setText] = useState(value ? String(value) : "");
+  useEffect(() => { if (amountIn(text) !== value) setText(value ? String(value) : ""); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wide = Math.max(3, text.length); // the box is as wide as what is typed; `--n` is that width in written-out characters, for a page that sizes it to its column
   return (
-    <label className={`${s.pay} ${className ?? ""}`}>
+    <label className={`${s.pay} ${className ?? ""}`} style={{ "--n": wide * 1.2 + 1.7 } as React.CSSProperties}>
       <span aria-hidden>$</span>
-      <input inputMode="decimal" aria-label={label} value={text} style={{ width: `${Math.max(3, text.length) + 0.5}ch` }}
-        onChange={(e) => { const t = e.target.value.replace(/[^0-9.]/g, "").slice(0, 8); setText(t); onChange(Math.min(1_000_000, Number(t) || 0)); }} />
+      <input inputMode="decimal" autoComplete="off" placeholder="0" aria-label={label} value={text} style={{ width: `${wide + 0.5}ch` }}
+        onChange={(e) => { const t = e.target.value.replace(whole ? /[^0-9.]/g : /[^0-9.,]/g, "").replace(/(\.\d{2})\d+$/, "$1").slice(0, 12), n = amountIn(t); if (n <= 1_000_000) { setText(t); onChange(n); } }} />
     </label>
   );
 }

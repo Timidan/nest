@@ -18,6 +18,7 @@
 .pay { display: inline-flex; align-items: baseline; gap: 1px; font-variant-numeric: tabular-nums; border-bottom: 2px solid var(--line2, var(--line)); cursor: text; }
 .pay:focus-within { border-bottom-color: var(--focus, var(--action)); }
 .pay input { appearance: none; border: 0; outline: 0; background: none; color: inherit; font: inherit; padding: 0; min-width: 3ch; }
+.pay input::placeholder { color: inherit; opacity: 0.4; }
 
 .scrim { position: fixed; inset: 0; z-index: 50; background: rgb(8 10 14 / 0.5); }
 .dialog { position: fixed; z-index: 51; left: 50%; top: 50%; width: min(400px, calc(100vw - 32px)); transform: translate(-50%, -50%); padding: 20px; border-radius: 14px; --in: max(6px, 14px - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 16px 40px -20px rgb(0 0 0 / 0.35); min-height: 0; }

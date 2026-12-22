@@ -126,6 +126,7 @@ function Pour({ blue }: { blue: string }) {
       t += H;
     };
     const frame = (now: number) => {
+      if (!liquid.current) return; // taken off the page between two frames
       acc += Math.min(0.05, (now - last) / 1000) / SLOW; last = now;
       while (acc >= H) { step(); acc -= H; }
       balls.forEach((b, i) => { if (t >= b.born) nodes[i].setAttribute("transform", `translate(${b.x.toFixed(2)} ${b.y.toFixed(2)}) rotate(${b.turn.toFixed(1)}) scale(${b.r.toFixed(2)})`); nodes[i].setAttribute("opacity", b.o.toFixed(2)); });

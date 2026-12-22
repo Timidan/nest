@@ -14,10 +14,10 @@ import { Setup } from "./design/directions/setup";
 import { ruleOf, toModel } from "./live-model";
 import { InstallButton } from "./pwa";
 import { isAddress, stringToHex, type Hex } from "viem";
-import { copy, Said, TipProvider, Toaster, toast, walletError, toApp } from "./ui";
+import { copy, inApp, openOutside, phoneBrowser, Said, TipProvider, Toaster, toast, walletError, toApp } from "./ui";
 import { PrivateLinks, privateLinksOn } from "./private-links";
 import { ethOf, NO_ETH, sendAsset } from "./send";
-import { AGENTS, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
+import { AGENTS, nameMessage, offMessage, ROUTER, ruleData, sellingMessage, USDC } from "@/lib/chain";
 import { LIMITS, MIN_LEG, WEIGHT_DEFAULT } from "@/lib/rules";
 import { STOCKS } from "@/lib/stocks";
 
@@ -27,7 +27,7 @@ import { STOCKS } from "@/lib/stocks";
 type Signed = { signature: `0x${string}`; permission: Record<string, unknown> };
 type View = {
   rule: RuleDraft | null; permission: { hash: string; approved: boolean; signed: Signed } | null;
-  payments: Payment[]; holdings: Holding[]; usdc: number; week: Week | null; canJoin?: boolean; selling: Selling;
+  payments: Payment[]; holdings: Holding[]; usdc: number; week: Week | null; canJoin?: boolean; payName: string; selling: Selling;
   telegram: { bot: string; linked: boolean } | null; // null until Nest's bot is running
 };
 
@@ -40,20 +40,6 @@ const provider = async (): Promise<Provider> => {
   return (sdkProvider = createBaseAccountSDK({ appName: "Nest", appChainIds: [8453] }).getProvider() as Provider);
 };
 const spendPermissions = () => import("@base-org/account/spend-permission/browser");
-// In-app browsers (X, Telegram, Instagram, Facebook…) cannot open Base Account's passkey window, so a wallet cannot
-// connect there. Nest says so and opens the same page in the phone's own browser instead.
-const inApp = () => {
-  const ua = navigator.userAgent;
-  if (/CoinbaseWallet|CoinbaseBrowser|BaseApp|\bBase\//i.test(ua) || "ethereum" in window) return false; // a wallet's own browser connects fine
-  return /\bwv\b|Twitter|FBA[NV]|Instagram|Telegram|Line\/|LinkedInApp|TikTok|musical_ly/i.test(ua);
-};
-const openOutside = async () => {
-  const ua = navigator.userAgent, page = `${location.host}${location.pathname === "/" ? "/app" : location.pathname}${location.search}`;
-  await copy(`https://${page}`, "Link"); // if the phone refuses the hand-off, the link is ready to paste
-  // Android: name Chrome itself; in-app browsers often find no handler for a bare https intent.
-  location.href = /Android/i.test(ua) ? `intent://${page}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.chrome;end`
-    : /iPhone|iPad|iPod/i.test(ua) ? `x-safari-https://${page}` : `https://${page}`;
-};
 /** What /api/pulse answers: live prices and Nest's state on Base, read for the app's figures. */
 export type Pulse = {
   prices: { ticker: string; name: string; price: number | null; ref: number | null; refAt: number | null }[];
@@ -78,8 +64,6 @@ const carriedMix = (on: boolean): Partial<SavedRule> | null => {
   } catch { return null; }
 };
 class Elsewhere extends Said {} // sign-in sent to the real browser: the sheet says it, no toast
-const phoneBrowser = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "Safari" : /Android/i.test(navigator.userAgent) ? "Chrome" : null;
-
 
 export function Home({ area }: { area: "landing" | "app" }) {
   const [account, setAccount] = useState<string | null>(null);
@@ -273,6 +257,16 @@ export function Home({ area }: { area: "landing" | "app" }) {
     return body.url ?? "";
   };
 
+  // The name on the public pay link: a free signed message that carries it, so nobody else can put one on this wallet.
+  const rename = async (name: string) => {
+    const signedAt = new Date().toISOString();
+    const signature = await (await provider()).request({ method: "personal_sign", params: [stringToHex(nameMessage(account!, name, signedAt)), account] });
+    const res = await fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ account, name, signedAt, signature }) });
+    if (!res.ok) throw new Said((await res.json()).error);
+    await load(account!);
+    return name ? `Your pay link now shows ${name}.` : "Your pay link shows no name now.";
+  };
+
   // A permission that has run out buys nothing (the operator skips it): the rule shows as off and can be signed again as it is.
   const expired = !!view?.permission && Number(view.permission.signed.permission.end) * 1000 <= Date.now();
   const on = !!(view?.rule && view.permission) && !expired;
@@ -398,7 +392,7 @@ export function Home({ area }: { area: "landing" | "app" }) {
             },
           }} />
           <PayLinkSheet open={linkOpen} onClose={() => setLinkOpen(false)} theme={liveTheme(dark)} real={{
-            address: account, url: payLink, mode, onMode: pickMode,
+            address: account, url: payLink, mode, onMode: pickMode, name: view?.payName ?? "", onName: rename,
             privateLinks: privateLinksOn ? <PrivateLinks account={account as `0x${string}`} live={!!pulse?.privatePay} /> : undefined,
             off: on ? undefined : <>
               <p>Money that lands before your rule is on stays as USDC.</p>
